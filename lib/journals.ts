@@ -10,6 +10,7 @@ import { loadCustomProfiles } from './plugins.js';
 import { countWords, countTableCellWords, countFigureCaptionWords } from './utils.js';
 import { renderBibliography } from './bibliography.js';
 import { citableText } from './citations.js';
+import { isCrossrefKey } from './crossref.js';
 
 /**
  * Journal requirement profiles
@@ -487,13 +488,6 @@ function countTables(text: string): number {
 }
 
 /**
- * The pandoc-crossref label namespaces. `@fig:signal` is a cross-reference,
- * not a citation, and the key stops at the colon, so the key alone cannot
- * tell them apart.
- */
-const CROSSREF_PREFIXES = new Set(['fig', 'tbl', 'eq', 'sec', 'lst']);
-
-/**
  * Citation keys cited in the manuscript, deduplicated. Code blocks and HTML
  * comments cite nothing.
  *
@@ -511,7 +505,7 @@ export function extractCitationKeys(text: string): string[] {
     const key = match[1];
     if (!key) continue;
     // A colon after the key marks a cross-reference namespace, not a citation.
-    if (match[2] === ':' && CROSSREF_PREFIXES.has(key)) continue;
+    if (isCrossrefKey(key + (match[2] ?? ''))) continue;
     citations.add(key);
   }
 

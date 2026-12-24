@@ -14,7 +14,7 @@ import {
 } from './context.js';
 import { checkJourneyProject } from '../journey-project.js';
 import { BLOCKING, FINDING_LABEL } from '../journey.js';
-import { checkCrossRefs, type CrossRefSource } from '../crossref.js';
+import { checkCrossRefs, isCrossrefKey, type CrossRefSource } from '../crossref.js';
 import { citableText } from '../citations.js';
 
 // Use the actual BuildConfig from build.ts which allows string|Author[]
@@ -167,7 +167,7 @@ export function register(program: Command): void {
         const citable = sources.map(s => citableText(s.content) + '\n').join('');
         while ((match = citePattern.exec(citable)) !== null) {
           const key = match[1];
-          if (!bibKeys.has(key) && !['fig', 'tbl', 'eq'].includes(key)) {
+          if (!bibKeys.has(key) && !isCrossrefKey(`${key}:`)) {
             issues.push({
               type: 'error',
               message: `Missing citation: @${key}`,

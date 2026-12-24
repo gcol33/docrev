@@ -5,6 +5,8 @@
  * images, tables) by replacing them with placeholders before diffing, then restore them after.
  */
 
+import { CROSSREF_TYPES } from './crossref.js';
+
 // =============================================================================
 // Interfaces
 // =============================================================================
@@ -146,7 +148,7 @@ export function protectAnchors(md: string): ProtectAnchorsResult {
   // Match {#fig:label}, {#tbl:label}, {#eq:label}, {#sec:label} etc.
   // Also match with additional attributes like {#fig:label width=50%}
   const { text, items: anchors } = collectAndReplace(
-    md, /\{#(fig|tbl|eq|sec|lst):[^}]+\}/g, 'ANCHORBLOCK', 'ENDANCHOR',
+    md, new RegExp(`\\{#(${CROSSREF_TYPES}):[^}]+\\}`, 'g'), 'ANCHORBLOCK', 'ENDANCHOR',
   );
   return { text, anchors };
 }
@@ -225,7 +227,7 @@ export function protectCrossrefs(md: string): ProtectCrossrefsResult {
   // Match @fig:label, @tbl:label, @eq:label, @sec:label
   // Can appear as @fig:label or (@fig:label) or [@fig:label]
   const { text, items: crossrefs } = collectAndReplace(
-    md, /@(fig|tbl|eq|sec|lst):[a-zA-Z0-9_-]+/g, 'XREFBLOCK', 'ENDXREF',
+    md, new RegExp(`@(${CROSSREF_TYPES}):[a-zA-Z0-9_-]+`, 'g'), 'XREFBLOCK', 'ENDXREF',
   );
   return { text, crossrefs };
 }

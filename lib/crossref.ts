@@ -142,6 +142,19 @@ function refPattern(types: string): RegExp {
   return new RegExp(`@(${types}):([a-zA-Z0-9_-]+)`, 'gi');
 }
 
+/** The pandoc-crossref label namespaces, as a pattern alternation. */
+export const CROSSREF_TYPES = 'fig|tbl|eq|sec|lst';
+
+const CROSSREF_KEY = new RegExp(`^(?:${CROSSREF_TYPES}):`, 'i');
+
+/**
+ * Whether the text after an "@" is a pandoc-crossref label (`fig:map`), which
+ * shares the citation syntax, and not a citation key.
+ */
+export function isCrossrefKey(key: string): boolean {
+  return CROSSREF_KEY.test(key);
+}
+
 /**
  * Pattern for extracting anchors from markdown: {#fig:label}, {#tbl:label}
  */

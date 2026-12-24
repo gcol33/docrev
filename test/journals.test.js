@@ -521,4 +521,9 @@ describe('extractCitationKeys', () => {
     const text = 'See [@Smith2020].\n\n```r\nobj@slot\n```\n\n<!-- [@Dropped2019] -->\n';
     assert.deepStrictEqual(extractCitationKeys(text), ['Smith2020']);
   });
+
+  it('leaves out cross-references of every label type, capitalised ones included', () => {
+    const text = '@Fig:map and [@fig:a; @tbl:b], @eq:c, @sec:d, @Lst:e as in [@Smith2020].';
+    assert.deepStrictEqual(extractCitationKeys(text), ['Smith2020']);
+  });
 });

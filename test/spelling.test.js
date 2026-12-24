@@ -187,3 +187,10 @@ describe('spelling.js', () => {
     });
   });
 });
+
+describe('extractWords: cross-references', () => {
+  test('leaves out labels of every type whole', () => {
+    const words = extractWords('See @fig:heat-map, @sec:study-area and @Lst:fitcode here').map((w) => w.word);
+    assert.deepStrictEqual(words, ['See', 'and', 'here']);
+  });
+});

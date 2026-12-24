@@ -16,7 +16,10 @@ import dictionaryEn from 'dictionary-en';
 // @ts-ignore - dictionary-en-gb has no types
 import dictionaryEnGb from 'dictionary-en-gb';
 import { scientificWords } from './scientific-words.js';
+import { CROSSREF_TYPES } from './crossref.js';
 import type { SpellingIssue, SpellingResult } from './types.js';
+
+const CROSSREF = new RegExp(`@(?:${CROSSREF_TYPES}):[a-zA-Z0-9_-]+`, 'gi');
 
 const DICT_NAME = '.rev-dictionary';
 
@@ -235,7 +238,7 @@ export function extractWords(text: string): WordLocation[] {
       .replace(/`[^`]+`/g, '')           // inline code
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')  // links (keep text)
       .replace(/!\[[^\]]*\]\([^)]+\)/g, '')     // images
-      .replace(/@(fig|tbl|eq):\w+/g, '')        // cross-refs
+      .replace(CROSSREF, '')                    // cross-refs
       .replace(/\{[^}]+\}/g, '')                // CriticMarkup/templates
       .replace(/https?:\/\/\S+/g, '')           // URLs
       .replace(/\$[^$]+\$/g, '')                // inline LaTeX math

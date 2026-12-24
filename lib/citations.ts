@@ -7,13 +7,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { Citation, CitationValidation, CitationStats } from './types.js';
 import { blankRanges, codeAndCommentRanges } from './code-fences.js';
+import { isCrossrefKey } from './crossref.js';
 
 // The key of one item of a bracketed group, as pandoc reads it: letters, digits and
 // underscores with punctuation only between them, so a locator ("@Smith2020, p. 33")
 // or a suffix after the key is not part of it.
 const GROUP_ITEM_KEY = /@([\p{L}\p{N}_]+(?:[:.#$%&+?<>~/-]+[\p{L}\p{N}_]+)*)/u;
-// pandoc-crossref labels share the citation syntax and are resolved by crossref.ts.
-const CROSSREF_KEY = /^(?:fig|tbl|eq|sec|lst):/i;
 
 // A bracketed group: [@Key], [@Key1; @Key2], also wrapped over the lines of one paragraph.
 const BRACKET_GROUP = /\[@((?:[^\]\n]|\n(?![ \t]*\r?\n))+)\]/g;
@@ -62,7 +61,7 @@ export function extractCitations(text: string, file: string = ''): Citation[] {
     for (const item of match[0].slice(1, -1).split(';')) {
       const keyMatch = item.match(GROUP_ITEM_KEY);
       const key = keyMatch?.[1];
-      if (keyMatch && key && !CROSSREF_KEY.test(key)) {
+      if (keyMatch && key && !isCrossrefKey(key)) {
         const offset = itemStart + (keyMatch.index ?? 0);
         found.push({ key, line: lineAt(offset), bracketed: true, offset });
       }
