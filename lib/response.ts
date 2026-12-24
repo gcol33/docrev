@@ -60,7 +60,7 @@ export function parseCommentsWithReplies(text: string, file: string = ''): Comme
       isReply: c.isReply === true,
     };
   });
-  const parents = threadParents(spans);
+  const parents = threadParents(text, spans);
 
   const threads = new Map<number, number[]>();
   parents.forEach((parent, i) => {

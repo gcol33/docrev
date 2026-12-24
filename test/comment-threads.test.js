@@ -75,15 +75,20 @@ describe('getComments authors', () => {
 });
 
 describe('threadParents', () => {
-  const span = (start, end, isReply = false) => ({ start, end, isReply });
+  const parentsOf = (text) => threadParents(text, scanComments(text));
 
   it('threads unmarked comments by adjacency', () => {
-    assert.deepStrictEqual(threadParents([span(0, 10), span(11, 20), span(21, 30), span(60, 70)]), [null, 0, 0, null]);
+    assert.deepStrictEqual(parentsOf('{>>A: a<<} {>>B: b<<}{>>C: c<<} and more text {>>D: d<<}'), [null, 0, 0, null]);
+    assert.deepStrictEqual(parentsOf('A {>>R1: a<<}[which\nplots]{.mark}\n  {>>Me: b<<}'), [null, 0]);
+  });
+
+  it('starts a new thread after any text, however short', () => {
+    assert.deepStrictEqual(parentsOf('A {>>R1: unclear<<} and B {>>R2: cite<<}, {>>R3: why<<}'), [null, null, null]);
   });
 
   it('lets the marker alone decide once any comment carries it', () => {
     assert.deepStrictEqual(
-      threadParents([span(0, 10), span(10, 20, true), span(20, 30), span(31, 40), span(80, 90, true)]),
+      parentsOf('{>>A: a<<}{>>↪ B: b<<}{>>C: c<<} {>>D: d<<} text in between {>>↪ E: e<<}'),
       [null, 0, null, null, 3]
     );
   });
@@ -120,6 +125,12 @@ describe('appendReply', () => {
 });
 
 describe('response letter threads', () => {
+  it('lists two reviewers who comment on neighbouring words, in the letter and in Word', () => {
+    const text = 'Both A {>>R1: unclear<<} and B {>>R2: cite this<<} hold.';
+    assert.deepStrictEqual(parseCommentsWithReplies(text).map((c) => [c.author, c.replies.length]), [['R1', 0], ['R2', 0]]);
+    assert.deepStrictEqual(prepareMarkdownWithMarkers(text).comments.map((c) => c.parentIdx), [null, null]);
+  });
+
   it('keeps two comments on one line apart', () => {
     const text = 'First claim {>>R1: unclear<<} and a second claim {>>R2: cite this<<} end.';
     const comments = parseCommentsWithReplies(text);

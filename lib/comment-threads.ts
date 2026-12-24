@@ -13,12 +13,6 @@ export const REPLY_PREFIX = '↪ ';
 /** An author name ends before this many characters. */
 const MAX_AUTHOR_LENGTH = 30;
 
-/**
- * Unmarked comments closer than this many characters to the previous comment
- * are replies to it.
- */
-const ADJACENT_THRESHOLD = 10;
-
 const REPLY_MARKER = /^\s*↪\s*/;
 const REPLY_MARKED_COMMENT = /\{>>\s*↪/;
 const COMMENT = /\{>>([\s\S]+?)<<\}/g;
@@ -128,21 +122,21 @@ export function hasReplyMarkers(text: string): boolean {
 
 /**
  * For each comment, the index of the comment it replies to, or null for a
- * comment that starts a thread. `spans` are in document order.
+ * comment that starts a thread. `spans` are in document order, with offsets
+ * into `text`.
  *
  * When any comment carries the reply marker, the marker alone decides: a
  * marked comment replies to the last unmarked one before it, however close two
- * unrelated comments stand. Without any marker, a comment that starts less
- * than ADJACENT_THRESHOLD characters after the previous one replies to the
- * comment that started that run.
+ * unrelated comments stand. Without any marker, a comment with nothing but
+ * whitespace between it and the previous one replies to the comment that
+ * started that run.
  */
-export function threadParents(spans: ThreadSpan[]): Array<number | null> {
+export function threadParents(text: string, spans: ThreadSpan[]): Array<number | null> {
   const marked = spans.some((s) => s.isReply);
   let root = -1;
   let lastEnd = -1;
   return spans.map((span, i) => {
-    const gap = lastEnd >= 0 ? span.start - lastEnd : Infinity;
-    const joins = marked ? span.isReply : gap < ADJACENT_THRESHOLD;
+    const joins = marked ? span.isReply : lastEnd >= 0 && text.slice(lastEnd, span.start).trim() === '';
     lastEnd = span.end;
     if (!joins || root === -1) {
       root = i;

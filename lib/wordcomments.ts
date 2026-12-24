@@ -80,7 +80,7 @@ export function prepareMarkdownWithMarkers(markdown: string): PrepareResult {
     return { markedMarkdown: markdown, comments: [] };
   }
 
-  const parents = threadParents(rawMatches);
+  const parents = threadParents(markdown, rawMatches);
   const comments: PreparedComment[] = [];
   for (let i = 0; i < rawMatches.length; i++) {
     const m = rawMatches[i];
