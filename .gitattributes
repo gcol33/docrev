@@ -1,1 +1,7 @@
+* text=auto eol=lf
+*.pptx binary
+*.docx binary
+*.jpg binary
+*.png binary
+*.pdf binary
 dist/** linguist-generated
