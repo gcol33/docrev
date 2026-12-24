@@ -74,11 +74,32 @@ describe('extractCitations', () => {
   });
 
   it('should skip code blocks', () => {
-    const text = '```\n[@NotACitation]\n```\n[@RealCitation2020]';
-    const citations = extractCitations(text);
+    const text = '```\n[@NotACitation]\n```\n[@RealCitation2020]\n\n~~~ r\nx@Slot2021 <!--\n~~~\n\nAs @Last2022 shows.';
+    const citations = extractCitations(text, 'a.md');
 
-    // May not perfectly skip code blocks, but should find the real one
-    assert.ok(citations.some(c => c.key === 'RealCitation2020'));
+    assert.deepStrictEqual(citations, [
+      { key: 'RealCitation2020', line: 4, file: 'a.md' },
+      { key: 'Last2022', line: 10, file: 'a.md' },
+    ]);
+  });
+
+  it('skips HTML comments, which may hold a fence line', () => {
+    const text = '<!-- [@Old2019]\n```\n@Older2018 --> See [@Kept2020].\n<!-- never closed [@Read2021]';
+    assert.deepStrictEqual(extractCitations(text).map(c => [c.key, c.line]), [['Kept2020', 3], ['Read2021', 4]]);
+  });
+
+  it('reads a bracketed group wrapped over several lines', () => {
+    const text = 'Known.\nShown [@a2020;\n@b2021, p. 3;\n  @noyear] and @c2022.';
+    assert.deepStrictEqual(
+      extractCitations(text).map(c => [c.key, c.line]),
+      [['a2020', 2], ['b2021', 3], ['noyear', 4], ['c2022', 4]]
+    );
+    assert.deepStrictEqual(extractCitations(text.replace(/\n/g, '\r\n')), extractCitations(text));
+  });
+
+  it('does not run an unclosed bracket into the next paragraph', () => {
+    const text = 'Open [@a2020; and more\n\nNext @b2021 [@c2022].';
+    assert.deepStrictEqual(extractCitations(text).map(c => [c.key, c.line]), [['a2020', 1], ['c2022', 3], ['b2021', 3]]);
   });
 
   it('should handle citation keys with letters after year', () => {

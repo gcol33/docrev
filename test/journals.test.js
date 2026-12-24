@@ -13,6 +13,7 @@ import {
   excludeFromWordCount,
   wordLimitBreakdown,
   JOURNAL_PROFILES,
+  extractCitationKeys,
 } from '../lib/journals.js';
 import { countWords } from '../lib/utils.js';
 
@@ -512,5 +513,12 @@ describe('wordLimitBreakdown', () => {
   it('drops the statements part when a profile turns includeStatements off', () => {
     const count = countForWordLimit(['# Abstract', 'One two three.\n\n# Introduction\n\nFour five.'], { main: 100, includeFigureCaptions: false, includeStatements: false });
     assert.strictEqual(wordLimitBreakdown(count), `body ${count.bodyWords} + abstract ${count.abstractWords}`);
+  });
+});
+
+describe('extractCitationKeys', () => {
+  it('leaves out code blocks and HTML comments', () => {
+    const text = 'See [@Smith2020].\n\n```r\nobj@slot\n```\n\n<!-- [@Dropped2019] -->\n';
+    assert.deepStrictEqual(extractCitationKeys(text), ['Smith2020']);
   });
 });

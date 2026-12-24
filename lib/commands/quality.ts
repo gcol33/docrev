@@ -15,6 +15,7 @@ import {
 import { checkJourneyProject } from '../journey-project.js';
 import { BLOCKING, FINDING_LABEL } from '../journey.js';
 import { checkCrossRefs, type CrossRefSource } from '../crossref.js';
+import { citableText } from '../citations.js';
 
 // Use the actual BuildConfig from build.ts which allows string|Author[]
 type BuildConfig = ReturnType<typeof loadBuildConfig>;
@@ -163,7 +164,8 @@ export function register(program: Command): void {
         }
 
         const citePattern = /@([a-zA-Z][a-zA-Z0-9_-]*)(?![:\w])/g;
-        while ((match = citePattern.exec(allText)) !== null) {
+        const citable = sources.map(s => citableText(s.content) + '\n').join('');
+        while ((match = citePattern.exec(citable)) !== null) {
           const key = match[1];
           if (!bibKeys.has(key) && !['fig', 'tbl', 'eq'].includes(key)) {
             issues.push({

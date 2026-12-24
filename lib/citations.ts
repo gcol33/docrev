@@ -6,6 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { Citation, CitationValidation, CitationStats } from './types.js';
+import { blankRanges, codeAndCommentRanges } from './code-fences.js';
 
 // The key of one item of a bracketed group, as pandoc reads it: letters, digits and
 // underscores with punctuation only between them, so a locator ("@Smith2020, p. 33")
@@ -14,56 +15,70 @@ const GROUP_ITEM_KEY = /@([\p{L}\p{N}_]+(?:[:.#$%&+?<>~/-]+[\p{L}\p{N}_]+)*)/u;
 // pandoc-crossref labels share the citation syntax and are resolved by crossref.ts.
 const CROSSREF_KEY = /^(?:fig|tbl|eq|sec|lst):/i;
 
+// A bracketed group: [@Key], [@Key1; @Key2], also wrapped over the lines of one paragraph.
+const BRACKET_GROUP = /\[@((?:[^\]\n]|\n(?![ \t]*\r?\n))+)\]/g;
+// An inline citation: @Key, ending where the key ends. The closing lookahead also refuses
+// a key character, so a lettered key (Smith2020b) cannot backtrack to a shorter key (Smith2020).
+const INLINE_KEY = /@([A-Za-z][A-Za-z0-9_-]*\d{4}[a-z]?)(?![A-Za-z0-9_-])/g;
+
+/**
+ * The text as pandoc reads citations from it: fenced code blocks and HTML
+ * comments blanked, every other character at its original offset.
+ */
+export function citableText(text: string): string {
+  return blankRanges(text, codeAndCommentRanges(text));
+}
+
 /**
  * Extract all citation keys from markdown text
- * Handles: [@Key], [@Key1; @Key2], [@Key, p. 3], @Key (inline)
+ * Handles: [@Key], [@Key1; @Key2], [@Key, p. 3], @Key (inline). A bracketed
+ * group may wrap over several lines; each key is reported on its own line.
+ * Fenced code blocks and HTML comments hold no citations.
  * @param text - Markdown text to parse
  * @param file - Optional filename for context
- * @returns Array of citation objects
+ * @returns Array of citation objects, by line, bracketed before inline within a line
  */
 export function extractCitations(text: string, file: string = ''): Citation[] {
-  const citations: Citation[] = [];
-  const lines = text.split('\n');
+  const source = citableText(text);
 
-  // Pattern for bracketed citations: [@Key] or [@Key1; @Key2]
-  const bracketPattern = /\[@([^\]]+)\]/g;
-  // Pattern for inline citations: @Key, ending where the key ends. The closing lookahead also refuses
-  // a key character, so a lettered key (Smith2020b) cannot backtrack to a shorter key (Smith2020).
-  const inlinePattern = /@([A-Za-z][A-Za-z0-9_-]*\d{4}[a-z]?)(?![A-Za-z0-9_-])/g;
-
-  for (let lineNum = 0; lineNum < lines.length; lineNum++) {
-    const line = lines[lineNum];
-    if (!line) continue;
-
-    // Skip code blocks and comments
-    if (line.trim().startsWith('```') || line.trim().startsWith('<!--')) continue;
-
-    // Bracketed citations
-    let match: RegExpExecArray | null;
-    while ((match = bracketPattern.exec(line)) !== null) {
-      // Split by ; for multiple citations
-      const citationGroup = match[1];
-      if (!citationGroup) continue;
-      for (const item of `@${citationGroup}`.split(';')) {
-        const key = item.match(GROUP_ITEM_KEY)?.[1];
-        if (key && !CROSSREF_KEY.test(key)) {
-          citations.push({ key, line: lineNum + 1, file });
-        }
-      }
+  const lineStarts = [0];
+  for (let i = source.indexOf('\n'); i !== -1; i = source.indexOf('\n', i + 1)) lineStarts.push(i + 1);
+  const lineAt = (offset: number): number => {
+    let lo = 0;
+    let hi = lineStarts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (lineStarts[mid]! <= offset) lo = mid;
+      else hi = mid - 1;
     }
+    return lo + 1;
+  };
 
-    // Inline citations, read with every bracketed group blanked out so a bracketed key is counted once
-    const outside = line.replace(bracketPattern, m => ' '.repeat(m.length));
-    inlinePattern.lastIndex = 0;
-    while ((match = inlinePattern.exec(outside)) !== null) {
-      const citationKey = match[1];
-      if (citationKey) {
-        citations.push({ key: citationKey, line: lineNum + 1, file });
+  const found: Array<{ key: string; line: number; bracketed: boolean; offset: number }> = [];
+
+  for (const match of source.matchAll(BRACKET_GROUP)) {
+    // The group from its first "@" on, split into its items at ";"
+    let itemStart = match.index + 1;
+    for (const item of match[0].slice(1, -1).split(';')) {
+      const keyMatch = item.match(GROUP_ITEM_KEY);
+      const key = keyMatch?.[1];
+      if (keyMatch && key && !CROSSREF_KEY.test(key)) {
+        const offset = itemStart + (keyMatch.index ?? 0);
+        found.push({ key, line: lineAt(offset), bracketed: true, offset });
       }
+      itemStart += item.length + 1;
     }
   }
 
-  return citations;
+  // Inline citations, read with every bracketed group blanked out so a bracketed key is counted once
+  const outside = source.replace(BRACKET_GROUP, m => m.replace(/[^\r\n]/g, ' '));
+  for (const match of outside.matchAll(INLINE_KEY)) {
+    const key = match[1];
+    if (key) found.push({ key, line: lineAt(match.index), bracketed: false, offset: match.index });
+  }
+
+  found.sort((a, b) => a.line - b.line || Number(b.bracketed) - Number(a.bracketed) || a.offset - b.offset);
+  return found.map(({ key, line }) => ({ key, line, file }));
 }
 
 /**

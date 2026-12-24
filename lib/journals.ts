@@ -9,6 +9,7 @@ import type { JournalProfile, JournalRequirements, JournalFormatting, Validation
 import { loadCustomProfiles } from './plugins.js';
 import { countWords, countTableCellWords, countFigureCaptionWords } from './utils.js';
 import { renderBibliography } from './bibliography.js';
+import { citableText } from './citations.js';
 
 /**
  * Journal requirement profiles
@@ -486,9 +487,6 @@ function countTables(text: string): number {
 }
 
 /**
- * Count references/citations in markdown
- */
-/**
  * The pandoc-crossref label namespaces. `@fig:signal` is a cross-reference,
  * not a citation, and the key stops at the colon, so the key alone cannot
  * tell them apart.
@@ -496,7 +494,8 @@ function countTables(text: string): number {
 const CROSSREF_PREFIXES = new Set(['fig', 'tbl', 'eq', 'sec', 'lst']);
 
 /**
- * Citation keys cited in the manuscript, deduplicated.
+ * Citation keys cited in the manuscript, deduplicated. Code blocks and HTML
+ * comments cite nothing.
  *
  * Exported because the reference list is measured by rendering exactly these
  * keys; counting one set and rendering another would report a length for a
@@ -505,9 +504,10 @@ const CROSSREF_PREFIXES = new Set(['fig', 'tbl', 'eq', 'sec', 'lst']);
 export function extractCitationKeys(text: string): string[] {
   const citationPattern = /@([A-Za-z][\w.-]*)(:?)/g;
   const citations = new Set<string>();
+  const source = citableText(text);
   let match: RegExpExecArray | null;
 
-  while ((match = citationPattern.exec(text)) !== null) {
+  while ((match = citationPattern.exec(source)) !== null) {
     const key = match[1];
     if (!key) continue;
     // A colon after the key marks a cross-reference namespace, not a citation.
@@ -518,6 +518,9 @@ export function extractCitationKeys(text: string): string[] {
   return [...citations];
 }
 
+/**
+ * Count references/citations in markdown
+ */
 function countReferences(text: string): number {
   return extractCitationKeys(text).length;
 }

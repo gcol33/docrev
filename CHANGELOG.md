@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`stripAnnotations` keeps text that only looks like a leftover marker.** A `~>` in running text, `{++}`/`{--}` as in `Ca^{++}`, and unpaired markers inside inline or fenced code are no longer deleted.
 - **`docrev doi lookup` searches with the whole title.** Title, author and journal were cut at the first closing brace (`{Pinus}`) and the title at 60 characters. BibTeX fields are now read with matched braces, quoted and bare values, and `#` concatenation.
 - **`docrev citations` lists unused entries when there are more than ten**: the first ten, then the count of the rest.
+- **Citations in code blocks and HTML comments are not counted**, in `docrev citations`, `docrev check`, `docrev lint` and the journal reference count. A group that continues on the next line, `[@a2020;` / `@b2021]`, is read as one group.
 
 ## [0.18.0] - 2026-11-12
 

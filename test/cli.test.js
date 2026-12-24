@@ -382,6 +382,20 @@ describe('rev lint / rev check cross-references', () => {
   }
 });
 
+describe('rev lint citations', () => {
+  it('reports no citation from a code block', () => {
+    fs.writeFileSync(path.join(tempDir, 'rev.yaml'), 'title: Test\nsections:\n  - a.md\n');
+    fs.writeFileSync(
+      path.join(tempDir, 'a.md'),
+      'Body text long enough that the section is not reported as empty by lint.\n\n```r\nobj@slot\n```\n\nSee [@Ghost2020].\n'
+    );
+    fs.writeFileSync(path.join(tempDir, 'references.bib'), '@article{Known2019,\n  title = {A},\n  year = {2019}\n}\n');
+    const result = runCli('lint', { expectError: true });
+    assert.ok(result.stdout.includes('Missing citation: @Ghost2020'), result.stdout);
+    assert.ok(!result.stdout.includes('@slot'), result.stdout);
+  });
+});
+
 describe('rev check citation report', () => {
   it('names the missing citation keys', () => {
     fs.writeFileSync(path.join(tempDir, 'rev.yaml'), 'title: Test\nsections:\n  - a.md\n');
