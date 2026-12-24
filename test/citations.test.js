@@ -371,6 +371,20 @@ describe('citations edge cases', () => {
 });
 
 describe('extractCitations: pandoc group syntax', () => {
+  it('reads a group that starts with a prefix', () => {
+    const keysOf = (text) => extractCitations(text).map((c) => c.key);
+    assert.deepStrictEqual(keysOf('Shown [see @x_1, pp. 3-4].'), ['x_1']);
+    assert.deepStrictEqual(keysOf('Shown [see *also* [A] @a; cf. -@b and @c].'), ['a', 'b', 'c']);
+    assert.deepStrictEqual(keysOf('![Map of sites [@Smith_x]](f.png)'), ['Smith_x']);
+    assert.deepStrictEqual(keysOf('[see\n@x_1; e.g.\n@y_2]'), ['x_1', 'y_2']);
+    assert.deepStrictEqual(keysOf('[see Figure @fig:map; @x_1]'), ['x_1']);
+  });
+
+  it('does not read addresses, handles in link text or inline code as citations', () => {
+    const text = '[mail jo@example.org] [Profile @handle](https://example.org) `[see @param]` and `@Slot2020`.';
+    assert.deepStrictEqual(extractCitations(text), []);
+  });
+
   it('reads the key of an item with a locator or a prefix', () => {
     const keys = extractCitations('See [@Smith2020, p. 33; see also @Jones2019, ch. 2].').map((c) => c.key);
     assert.deepStrictEqual(keys, ['Smith2020', 'Jones2019']);

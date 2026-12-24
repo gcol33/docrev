@@ -6,33 +6,50 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { Citation, CitationValidation, CitationStats } from './types.js';
-import { blankRanges, codeAndCommentRanges } from './code-fences.js';
+import { blankRanges, codeAndCommentRanges, codeSpanRanges, type TextRange } from './code-fences.js';
 import { isCrossrefKey } from './crossref.js';
 
-// The key of one item of a bracketed group, as pandoc reads it: letters, digits and
-// underscores with punctuation only between them, so a locator ("@Smith2020, p. 33")
-// or a suffix after the key is not part of it.
-const GROUP_ITEM_KEY = /@([\p{L}\p{N}_]+(?:[:.#$%&+?<>~/-]+[\p{L}\p{N}_]+)*)/u;
+// A key in a bracketed group, as pandoc reads it: letters, digits and underscores with
+// punctuation only between them, so a locator ("@Smith2020, p. 33") or a suffix after the
+// key is not part of it. An "@" directly after a letter or digit is an address (a@b.org).
+const GROUP_KEY = /(?<![\p{L}\p{N}])@([\p{L}\p{N}_]+(?:[:.#$%&+?<>~/-]+[\p{L}\p{N}_]+)*)/gu;
 
-// A bracketed group: [@Key], [@Key1; @Key2], also wrapped over the lines of one paragraph.
-const BRACKET_GROUP = /\[@((?:[^\]\n]|\n(?![ \t]*\r?\n))+)\]/g;
+// Bracketed text within one paragraph, one level of inner brackets included: [@Key1; @Key2],
+// [see @Key, p. 3], [see [A] @Key]. It is a citation group when it holds a key. The text of
+// a link or image, [Profile @handle](url), is none unless it starts with the "@".
+const IN_BRACKETS = String.raw`(?:[^[\]\n]|\n(?![ \t]*\r?\n))`;
+const GROUP_BODY = String.raw`(?:${IN_BRACKETS}|\[${IN_BRACKETS}*\])+`;
+const BRACKETED = new RegExp(String.raw`\[(?=@)${GROUP_BODY}\]|\[${GROUP_BODY}\](?!\()`, 'g');
 // An inline citation: @Key, ending where the key ends. The closing lookahead also refuses
 // a key character, so a lettered key (Smith2020b) cannot backtrack to a shorter key (Smith2020).
 const INLINE_KEY = /@([A-Za-z][A-Za-z0-9_-]*\d{4}[a-z]?)(?![A-Za-z0-9_-])/g;
 
 /**
- * The text as pandoc reads citations from it: fenced code blocks and HTML
- * comments blanked, every other character at its original offset.
+ * The text as pandoc reads citations from it: fenced code blocks, inline code
+ * and HTML comments blanked, every other character at its original offset.
  */
 export function citableText(text: string): string {
-  return blankRanges(text, codeAndCommentRanges(text));
+  const prose = blankRanges(text, codeAndCommentRanges(text));
+  return blankRanges(prose, codeSpanRanges(prose, []));
+}
+
+/**
+ * The bracketed groups of a citable text that cite something, each with its
+ * keys and their offsets.
+ */
+function citationGroups(source: string): Array<{ range: TextRange; keys: Array<{ key: string; offset: number }> }> {
+  return [...source.matchAll(BRACKETED)].flatMap((group) => {
+    const end = group.index + group[0].length;
+    const keys = [...group[0].matchAll(GROUP_KEY)].map((m) => ({ key: m[1]!, offset: group.index + m.index }));
+    return keys.length > 0 ? [{ range: [group.index, end] as TextRange, keys }] : [];
+  });
 }
 
 /**
  * Extract all citation keys from markdown text
- * Handles: [@Key], [@Key1; @Key2], [@Key, p. 3], @Key (inline). A bracketed
+ * Handles: [@Key], [@Key1; @Key2], [see @Key, p. 3], @Key (inline). A bracketed
  * group may wrap over several lines; each key is reported on its own line.
- * Fenced code blocks and HTML comments hold no citations.
+ * Code and HTML comments hold no citations.
  * @param text - Markdown text to parse
  * @param file - Optional filename for context
  * @returns Array of citation objects, by line, bracketed before inline within a line
@@ -55,22 +72,15 @@ export function extractCitations(text: string, file: string = ''): Citation[] {
 
   const found: Array<{ key: string; line: number; bracketed: boolean; offset: number }> = [];
 
-  for (const match of source.matchAll(BRACKET_GROUP)) {
-    // The group from its first "@" on, split into its items at ";"
-    let itemStart = match.index + 1;
-    for (const item of match[0].slice(1, -1).split(';')) {
-      const keyMatch = item.match(GROUP_ITEM_KEY);
-      const key = keyMatch?.[1];
-      if (keyMatch && key && !isCrossrefKey(key)) {
-        const offset = itemStart + (keyMatch.index ?? 0);
-        found.push({ key, line: lineAt(offset), bracketed: true, offset });
-      }
-      itemStart += item.length + 1;
+  const groups = citationGroups(source);
+  for (const { keys } of groups) {
+    for (const { key, offset } of keys) {
+      if (!isCrossrefKey(key)) found.push({ key, line: lineAt(offset), bracketed: true, offset });
     }
   }
 
   // Inline citations, read with every bracketed group blanked out so a bracketed key is counted once
-  const outside = source.replace(BRACKET_GROUP, m => m.replace(/[^\r\n]/g, ' '));
+  const outside = blankRanges(source, groups.map(g => g.range));
   for (const match of outside.matchAll(INLINE_KEY)) {
     const key = match[1];
     if (key) found.push({ key, line: lineAt(match.index), bracketed: false, offset: match.index });
