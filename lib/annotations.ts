@@ -44,14 +44,47 @@ const PATTERNS = {
 };
 
 /**
+ * Character ranges of the fenced code blocks (``` or ~~~) of a text, fence
+ * lines included. A fence closes on a line of the same character, at least as
+ * long as the opening one and with no info string; an unclosed fence runs to
+ * the end of the text.
+ */
+function fencedCodeRanges(text: string): Array<[number, number]> {
+  const ranges: Array<[number, number]> = [];
+  let open: { marker: string; start: number } | null = null;
+  let offset = 0;
+  for (const line of text.split('\n')) {
+    const m = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    const marker = m?.[1];
+    if (marker) {
+      if (open === null) {
+        open = { marker, start: offset };
+      } else if (marker[0] === open.marker[0] && marker.length >= open.marker.length && (m[2] ?? '').trim() === '') {
+        ranges.push([open.start, offset + line.length]);
+        open = null;
+      }
+    }
+    offset += line.length + 1;
+  }
+  if (open !== null) ranges.push([open.start, text.length]);
+  return ranges;
+}
+
+/**
  * Check if a potential comment is actually a false positive
  * (e.g., figure caption, nested inside other annotation, code block, etc.)
  * @param commentContent - The content inside {>>...<<}
  * @param fullText - The full document text
  * @param position - Position of the comment in the text
+ * @param fences - Fenced code ranges of the full text, from fencedCodeRanges()
  * @returns true if this is a false positive (not a real comment)
  */
-function isCommentFalsePositive(commentContent: string, fullText: string, position: number): boolean {
+function isCommentFalsePositive(
+  commentContent: string,
+  fullText: string,
+  position: number,
+  fences: Array<[number, number]>
+): boolean {
   // A real comment carries an "Author: " prefix. Accept hyphens, apostrophes,
   // periods, digits and Unicode letters so names like "Jens-Christian Svenning",
   // "Camilla T Colding-Jørgensen" or "Reviewer 2" all count (gcol33/docrev#1).
@@ -64,12 +97,9 @@ function isCommentFalsePositive(commentContent: string, fullText: string, positi
   const authored = hasAuthorPrefix || hasResolvedMark;
 
   // Check if inside a code block (fenced or indented)
-  const textBefore = fullText.slice(Math.max(0, position - CONTEXT_WINDOW_SIZE), position);
+  if (fences.some(([from, to]) => position >= from && position < to)) return true;
 
-  // Count unclosed fenced code blocks (``` or ~~~)
-  const fenceOpens = (textBefore.match(/^```|^~~~/gm) || []).length;
-  const fenceCloses = (textBefore.match(/```$|~~~$/gm) || []).length;
-  if (fenceOpens > fenceCloses) return true; // Inside code block
+  const textBefore = fullText.slice(Math.max(0, position - CONTEXT_WINDOW_SIZE), position);
 
   // Check if on an indented line (4+ spaces or tab at line start = code)
   const lineStart = textBefore.lastIndexOf('\n') + 1;
@@ -251,11 +281,12 @@ export function parseAnnotations(text: string): Annotation[] {
   }
 
   // Parse comments (with false positive filtering)
+  const fences = fencedCodeRanges(text);
   for (const match of text.matchAll(PATTERNS.comment)) {
     if (match.index === undefined) continue;
     // Skip false positives (figure captions, nested annotations, etc.)
     const commentContent = match[1] || '';
-    if (isCommentFalsePositive(commentContent, text, match.index)) {
+    if (isCommentFalsePositive(commentContent, text, match.index, fences)) {
       continue;
     }
 
@@ -347,6 +378,52 @@ export function stripAnnotationsWithMap(
 }
 
 /**
+ * Positions, ascending, of each `[` that opens a `{.mark}` span whose closing
+ * `]{.mark}` lies inside a deletion, the old text of a substitution or (unless
+ * comments are kept) a comment. The opener is searched backwards from the
+ * closing bracket, skipping balanced pairs, within the paragraph.
+ */
+function orphanedMarkOpeners(text: string, keepComments: boolean): number[] {
+  const CLOSE = ']{.mark}';
+  if (!text.includes(CLOSE)) return [];
+
+  const removedSpans: Array<[number, number]> = [];
+  for (const m of text.matchAll(PATTERNS.delete)) {
+    removedSpans.push([m.index, m.index + m[0].length]);
+  }
+  for (const m of text.matchAll(PATTERNS.substitute)) {
+    removedSpans.push([m.index, m.index + 3 + (m[1] ?? '').length]);
+  }
+  if (!keepComments) {
+    for (const m of text.matchAll(PATTERNS.comment)) {
+      removedSpans.push([m.index, m.index + m[0].length]);
+    }
+  }
+
+  const openers = new Set<number>();
+  for (const [from, to] of removedSpans) {
+    let close = text.indexOf(CLOSE, from);
+    while (close !== -1 && close < to) {
+      let depth = 0;
+      for (let i = close - 1; i >= 0; i--) {
+        const ch = text[i];
+        if (ch === '\n' && text[i - 1] === '\n') break;
+        if (ch === ']') depth++;
+        else if (ch === '[') {
+          if (depth === 0) {
+            if (i < from) openers.add(i);
+            break;
+          }
+          depth--;
+        }
+      }
+      close = text.indexOf(CLOSE, close + 1);
+    }
+  }
+  return [...openers].sort((a, b) => a - b);
+}
+
+/**
  * Strip annotations from text, applying changes
  * Handles nested annotations by iterating until stable
  * @param text - Markdown text with CriticMarkup annotations
@@ -361,6 +438,16 @@ export function stripAnnotations(text: string, options: StripOptions = {}): stri
   assertNotBinary(text);
 
   const { keepComments = false } = options;
+
+  // A `[` whose closing `]{.mark}` sits inside a span that stripping removes
+  // would be left behind without its partner, so it goes too. Every other
+  // bracket is the author's (a citation group or link wrapped over two lines,
+  // a half-open interval) and stays.
+  const orphans = orphanedMarkOpeners(text, keepComments);
+  for (let i = orphans.length - 1; i >= 0; i--) {
+    const at = orphans[i]!;
+    text = text.slice(0, at) + text.slice(at + 1);
+  }
 
   // Iterate until no more changes (handles nested annotations)
   let prev: string;
@@ -412,13 +499,6 @@ export function stripAnnotations(text: string, options: StripOptions = {}): stri
   text = text.replace(/\{\+\+/g, '');
   text = text.replace(/\{~~/g, '');
   text = text.replace(/~>/g, '');
-
-  // Remove orphan [ from stripped {.mark} spans where the closing ]{.mark}
-  // was inside a comment. A [ is orphan if no `]` follows before end of line.
-  // We deliberately allow other `[` between the candidate and the matching `]`
-  // — otherwise nested forms like `[[0..9]]{.mark}` would have their outer
-  // `[` stripped because the lookahead saw the inner `[` as a barrier.
-  text = text.replace(/\[(?![^\]\n]*\])/g, '');
 
   return text;
 }
