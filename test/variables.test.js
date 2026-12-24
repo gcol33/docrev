@@ -111,3 +111,18 @@ describe('processVariables', () => {
     assert.ok(result.includes('2.0'));
   });
 });
+
+describe('processVariables with $ in values', () => {
+  it('inserts a title containing replacement patterns literally', () => {
+    const title = "Cost $$ and $& more $' x";
+    assert.strictEqual(processVariables('T: {{title}}.', { title }), `T: ${title}.`);
+  });
+
+  it('inserts author names and version literally', () => {
+    const result = processVariables('{{author}} | {{authors}} | {{version}}', {
+      authors: [{ name: 'A $& B' }, 'C $$ D'],
+      version: '1.0$&',
+    });
+    assert.strictEqual(result, 'A $& B | A $& B, C $$ D | 1.0$&');
+  });
+});

@@ -105,6 +105,10 @@ describe('countWords', () => {
     assert.strictEqual(countWords('surveyed until\n2023. Then more'), 5);
   });
 
+  it('drops code fenced with tildes', () => {
+    assert.strictEqual(countWords('one two\n\n~~~\ncode here words\n~~~\n\nthree'), 3);
+  });
+
   it('drops an HTML comment, paragraph anchor or note alike', () => {
     assert.strictEqual(countWords('<!-- @p:a.one -->\nTwo words.'), 2);
     assert.strictEqual(countWords('<!-- a note left for a co-author -->\nTwo words.'), 2);

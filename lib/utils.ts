@@ -78,7 +78,7 @@ function stripListMarkers(text: string): string {
 export function countWords(text: string): number {
   const withoutComments = stripListMarkers(stripAnnotations(text).replace(/<!--[\s\S]*?-->/g, ''));
   const withoutFrontmatter = withoutComments.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, '');
-  const withoutCode = withoutFrontmatter.replace(/^[ \t]*```[\s\S]*?^[ \t]*```/gm, '');
+  const withoutCode = withoutFrontmatter.replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1/gm, '');
   const withoutTables = withoutCode
     .split('\n')
     .filter(line => !/^\s*\|/.test(line))

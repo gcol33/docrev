@@ -146,16 +146,16 @@ export function processVariables(
   result = result.replace(/\{\{year\}\}/g, now.getFullYear().toString());
 
   // {{version}} - From config
-  result = result.replace(/\{\{version\}\}/g, config.version || '');
+  result = result.replace(/\{\{version\}\}/g, () => config.version || '');
 
   // {{title}} - Document title
-  result = result.replace(/\{\{title\}\}/g, config.title || '');
+  result = result.replace(/\{\{title\}\}/g, () => config.title || '');
 
   // {{author}} - First author
-  result = result.replace(/\{\{author\}\}/g, getFirstAuthor(config.authors));
+  result = result.replace(/\{\{author\}\}/g, () => getFirstAuthor(config.authors));
 
   // {{authors}} - All authors
-  result = result.replace(/\{\{authors\}\}/g, getAllAuthors(config.authors));
+  result = result.replace(/\{\{authors\}\}/g, () => getAllAuthors(config.authors));
 
   // {{word_count}} - Total word count
   result = result.replace(/\{\{word_count\}\}/g, wordCount.toLocaleString());
