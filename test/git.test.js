@@ -121,6 +121,16 @@ describe('getFileAtRef', () => {
     assert.strictEqual(old.trim(), 'version 1');
   });
 
+  it('reads a path relative to a subdirectory of the repository', () => {
+    initGitRepo();
+    fs.mkdirSync(path.join(tempDir, 'paper'));
+    createAndCommit(path.join('paper', 'methods.md'), 'committed text', 'Add methods');
+
+    process.chdir(path.join(tempDir, 'paper'));
+    assert.strictEqual(getFileAtRef('methods.md', 'HEAD').trim(), 'committed text');
+    assert.strictEqual(compareFileVersions('methods.md', 'HEAD').added, 0);
+  });
+
   it('should return null for non-existent file', () => {
     initGitRepo();
     createAndCommit('test.txt', 'content', 'Initial');
@@ -241,6 +251,14 @@ describe('getRecentCommits', () => {
     assert.ok(commits[0].date);
     assert.ok(commits[0].author);
     assert.ok(commits[0].message);
+  });
+
+  it('keeps a commit message that contains the field separator', () => {
+    initGitRepo();
+    createAndCommit('file.txt', 'v1', 'methods | results: reorder');
+
+    assert.strictEqual(getRecentCommits(1)[0].message, 'methods | results: reorder');
+    assert.strictEqual(getFileHistory('file.txt', 1)[0].message, 'methods | results: reorder');
   });
 
   it('should respect limit', () => {

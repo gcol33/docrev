@@ -68,8 +68,13 @@ export function getDefaultBranch(): string {
  * @param ref - Git reference (branch, tag, commit)
  */
 export function getFileAtRef(filePath: string, ref: string): string | null {
+  // `ref:path` is read from the repository root; `ref:./path` from the working
+  // directory, which is where every caller's relative path starts.
+  const spec = path.isAbsolute(filePath)
+    ? filePath
+    : `./${filePath.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')}`;
   try {
-    return execSync(`git show ${ref}:${filePath}`, { stdio: 'pipe' }).toString();
+    return execSync(`git show "${ref}:${spec}"`, { stdio: 'pipe' }).toString();
   } catch {
     return null; // File doesn't exist at that ref
   }
@@ -121,10 +126,13 @@ function runGitLog(
     if (!output) return [];
 
     return output.split('\n').map(line => {
+      // The last field takes the rest of the line, so a `|` in the commit
+      // subject stays part of it.
       const parts = line.split('|');
       const entry: CommitInfo = { hash: '', date: '', author: '', message: '' };
+      const last = fields.length - 1;
       for (let i = 0; i < fields.length; i++) {
-        entry[fields[i]] = parts[i] ?? '';
+        entry[fields[i]] = (i === last ? parts.slice(i).join('|') : parts[i]) ?? '';
       }
       return entry;
     });
