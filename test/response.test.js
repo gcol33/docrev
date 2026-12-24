@@ -84,6 +84,25 @@ Some text
     assert.deepStrictEqual(comments, []);
   });
 
+  it('keeps a comment whose text contains <', () => {
+    const text = 'Effect {>>Reviewer 1: is p < 0.05 here?<<} {>>Author: yes<<} found.';
+    const comments = parseCommentsWithReplies(text);
+
+    assert.strictEqual(comments.length, 1);
+    assert.strictEqual(comments[0].author, 'Reviewer 1');
+    assert.strictEqual(comments[0].text, 'is p < 0.05 here?');
+    assert.strictEqual(comments[0].replies.length, 1);
+  });
+
+  it('does not run a comment without an author into the next one', () => {
+    const text = 'Text {>>no author here<<} {>>Reviewer 2: fine<<} more.';
+    const comments = parseCommentsWithReplies(text);
+
+    assert.strictEqual(comments.length, 1);
+    assert.strictEqual(comments[0].author, 'Reviewer 2');
+    assert.strictEqual(comments[0].text, 'fine');
+  });
+
   it('should handle multiple replies', () => {
     const text = '{>>R1: Q1<<} {>>Author: A1<<} {>>R1: Follow-up<<}';
     const comments = parseCommentsWithReplies(text);
@@ -237,6 +256,20 @@ describe('generateResponseLetter', () => {
     assert.ok(letter.includes('Total comments:'));
     assert.ok(letter.includes('Addressed:'));
     assert.ok(letter.includes('Pending:'));
+  });
+
+  it('counts as addressed only the comments the letter lists', () => {
+    const comments = [
+      { author: 'R1', text: 'Q1', replies: [], file: '', line: 1 },
+      { author: 'Me', text: 'own note', replies: [{ author: 'Claude', text: 'done' }], file: '', line: 2 },
+      { author: 'Claude', text: 'suggestion', replies: [{ author: 'Me', text: 'ok' }], file: '', line: 3 },
+    ];
+
+    const letter = generateResponseLetter(comments, { authorName: 'Me' });
+
+    assert.ok(letter.includes('- Total comments: 1'), letter);
+    assert.ok(letter.includes('- Addressed: 0'), letter);
+    assert.ok(letter.includes('- Pending: 1'), letter);
   });
 
   it('should support custom title', () => {

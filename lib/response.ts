@@ -35,13 +35,18 @@ export function parseCommentsWithReplies(text: string, file: string = ''): Comme
   const comments: CommentWithReplies[] = [];
   const lines = text.split('\n');
 
-  // Pattern for comments: {>>Author: text<<}
-  const commentPattern = /\{>>([^:]+):\s*([^<]+)<<\}/g;
+  // Each comment is matched up to its own closing marker and then split at the
+  // first colon, so the text may hold any character ("p < 0.05") and a comment
+  // without an author cannot run on into the next one.
+  const commentPattern = /\{>>(.+?)<<\}/g;
+  const authored = /^([^:]+):\s*([\s\S]+)$/;
 
   for (let lineNum = 0; lineNum < lines.length; lineNum++) {
     const line = lines[lineNum];
     if (!line) continue;
-    const matches = [...line.matchAll(commentPattern)];
+    const matches = [...line.matchAll(commentPattern)]
+      .map(m => (m[1] ?? '').match(authored))
+      .filter((m): m is RegExpMatchArray => m !== null);
 
     if (matches.length === 0) continue;
 
@@ -164,11 +169,12 @@ export function generateResponseLetter(comments: CommentWithReplies[], options: 
   }
 
   // Summary stats
-  const totalComments = comments.filter(c =>
-    !c.author.toLowerCase().includes('claude') &&
+  const listed = comments.filter(c =>
+    c.author.toLowerCase() !== 'claude' &&
     c.author.toLowerCase() !== authorName.toLowerCase()
-  ).length;
-  const answered = comments.filter(c => c.replies.length > 0).length;
+  );
+  const totalComments = listed.length;
+  const answered = listed.filter(c => c.replies.length > 0).length;
 
   lines.push('## Summary');
   lines.push('');
