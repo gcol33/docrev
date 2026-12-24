@@ -156,6 +156,7 @@ Adjacent comments from different authors become threaded replies in Word:
 ```markdown
 {>>Guy Colling: Question?<<} {>>Gilles Colling: Answer.<<}
 ```
+Comments synced from Word mark replies with `↪ ` before the author (`{>>↪ Gilles Colling: Answer.<<}`); in a file with such markers only marked comments are replies. `docrev reply` writes the form the file uses, and `docrev response` reads the same threads.
 
 ## Bibliography & DOIs
 

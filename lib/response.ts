@@ -5,6 +5,8 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { getComments } from './annotations.js';
+import { threadParents, trailingAnchor } from './comment-threads.js';
 
 interface Reply {
   author: string;
@@ -28,46 +30,57 @@ interface ResponseOptions {
 }
 
 /**
- * Parse a comment with potential replies
- * Format: {>>Author: comment<<} {>>Reply Author: reply<<}
+ * The line a comment starts on, with every comment taken out.
+ */
+function commentContext(text: string, start: number, end: number): string {
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  const lineBreak = text.indexOf('\n', end);
+  const line = text.slice(lineStart, lineBreak === -1 ? text.length : lineBreak);
+  const context = line.replace(/\{>>[\s\S]+?<<\}/g, '').trim();
+  return context.slice(0, 100) + (context.length > 100 ? '...' : '');
+}
+
+/**
+ * Parse the comments of a text into threads: each comment with its replies.
+ *
+ * A reply is a comment that carries the reply marker
+ * (`{>>Reviewer: comment<<}{>>↪ Author: reply<<}`) or, in a text without any
+ * marker, directly follows the comment it answers
+ * (`{>>Reviewer: comment<<} {>>Author: reply<<}`). Two comments with text
+ * between them are separate comments, also on one line. Comments without an
+ * author are left out.
  */
 export function parseCommentsWithReplies(text: string, file: string = ''): CommentWithReplies[] {
+  const all = getComments(text);
+  const spans = all.map((c) => {
+    const commentEnd = c.position + c.match.length;
+    return {
+      start: c.position,
+      end: trailingAnchor(text, commentEnd)?.endIdx ?? commentEnd,
+      isReply: c.isReply === true,
+    };
+  });
+  const parents = threadParents(spans);
+
+  const threads = new Map<number, number[]>();
+  parents.forEach((parent, i) => {
+    if (parent === null) threads.set(i, [i]);
+    else threads.get(parent)?.push(i);
+  });
+
   const comments: CommentWithReplies[] = [];
-  const lines = text.split('\n');
-
-  // Each comment is matched up to its own closing marker and then split at the
-  // first colon, so the text may hold any character ("p < 0.05") and a comment
-  // without an author cannot run on into the next one.
-  const commentPattern = /\{>>(.+?)<<\}/g;
-  const authored = /^([^:]+):\s*([\s\S]+)$/;
-
-  for (let lineNum = 0; lineNum < lines.length; lineNum++) {
-    const line = lines[lineNum];
-    if (!line) continue;
-    const matches = [...line.matchAll(commentPattern)]
-      .map(m => (m[1] ?? '').match(authored))
-      .filter((m): m is RegExpMatchArray => m !== null);
-
-    if (matches.length === 0) continue;
-
-    // Get context (surrounding text without comments)
-    const contextLine = line.replace(/\{>>[\s\S]+?<<\}/g, '').trim();
-    const context = contextLine.slice(0, 100) + (contextLine.length > 100 ? '...' : '');
-
-    // First match is the original comment, rest are replies
-    const [first, ...rest] = matches;
-    if (!first || !first[1] || !first[2]) continue;
-
+  for (const members of threads.values()) {
+    const authored = members.filter((i) => all[i]!.author && all[i]!.content);
+    const [first, ...rest] = authored;
+    if (first === undefined) continue;
+    const root = all[first]!;
     comments.push({
-      author: first[1].trim(),
-      text: first[2].trim(),
-      replies: rest.map(m => ({
-        author: m[1]?.trim() || '',
-        text: m[2]?.trim() || '',
-      })),
-      context,
+      author: root.author ?? '',
+      text: root.content,
+      replies: rest.map((i) => ({ author: all[i]!.author ?? '', text: all[i]!.content })),
+      context: commentContext(text, spans[first]!.start, spans[first]!.end),
       file,
-      line: lineNum + 1,
+      line: root.line,
     });
   }
 

@@ -230,7 +230,9 @@ The reply appears adjacent to the original:
 {>>Reviewer 2: The confidence intervals seem too narrow.<<} {>>Your Name: Clarified; the intervals are bootstrap CIs at 95%.<<}
 ```
 
-Adjacent comments from different authors thread in Word automatically. Comments must be adjacent — no text between them — for threading to work.
+Adjacent comments from different authors thread in Word automatically, and `docrev response` lists the second as the response to the first. Comments must be adjacent — no text between them — for threading to work; two comments with text between them are separate comments.
+
+In a file whose comments came from Word (`docrev sync`), replies carry a `↪ ` marker before the author, `{>>Reviewer 2: ...<<}{>>↪ Your Name: ...<<}`, and only marked comments count as replies there. `docrev reply` writes whichever form the file uses.
 
 Mark addressed:
 

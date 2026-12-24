@@ -78,7 +78,7 @@ docrev reply methods.md -n 1 -m "Added clarification about sampling methodology"
 docrev reply results.md -n 3 -m "Updated figure to include 95% CI"
 ```
 
-Replies appear as: `{>>Reviewer: Original<<} {>>User: Reply<<}`
+Replies appear as: `{>>Reviewer: Original<<} {>>User: Reply<<}`, or as `{>>Reviewer: Original<<}{>>↪ User: Reply<<}` in files whose comments were synced from Word
 
 ### 6. Resolve addressed comments
 

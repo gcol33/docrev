@@ -6,6 +6,7 @@
 
 import type { Command } from 'commander';
 import type { Comment } from '../types.js';
+import { commentAuthorLabel } from '../comment-threads.js';
 import {
   chalk,
   fs,
@@ -175,7 +176,7 @@ export function register(program: Command): void {
 
           const commentRows = comments.map((c, i: number) => [
             chalk.dim((i + 1).toString()),
-            c.author ? chalk.blue(c.author) : chalk.dim('Anonymous'),
+            c.author ? chalk.blue(commentAuthorLabel(c)) : chalk.dim('Anonymous'),
             c.content.length > 45 ? c.content.slice(0, 45) + '...' : c.content,
             chalk.dim(`L${c.line}`),
           ]);

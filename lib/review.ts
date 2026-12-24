@@ -6,6 +6,7 @@ import * as readline from 'readline';
 import chalk from 'chalk';
 import type { Annotation, Comment } from './types.js';
 import { getTrackChanges, getComments, applyDecision } from './annotations.js';
+import { commentAuthorLabel } from './comment-threads.js';
 
 interface ReviewResult {
   text: string;
@@ -211,7 +212,7 @@ export function listComments(text: string): void {
   for (let i = 0; i < comments.length; i++) {
     const c = comments[i];
     if (!c) continue;
-    const author = c.author || 'Anonymous';
+    const author = commentAuthorLabel(c);
     const header = chalk.blue(`[${i + 1}] ${author}`) + chalk.dim(` (line ${c.line})`);
 
     console.log(header);
@@ -230,7 +231,7 @@ export function listComments(text: string): void {
  */
 function formatComment(comment: Comment, index: number, total: number): string {
   const statusIcon = comment.resolved ? chalk.green('✓') : chalk.yellow('○');
-  const author = comment.author || 'Anonymous';
+  const author = commentAuthorLabel(comment);
   const header = chalk.dim(`─── Comment ${index + 1}/${total} (line ${comment.line}) ───`);
 
   const authorLine = chalk.blue(`${author}`) + ` ${statusIcon}`;

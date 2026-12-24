@@ -10,6 +10,9 @@
  */
 
 import type { Annotation, AnnotationCounts, StripOptions, CommentFilterOptions } from './types.js';
+import { REPLY_PREFIX, splitCommentAuthor } from './comment-threads.js';
+
+export { appendReply, commentAuthorLabel, splitCommentAuthor } from './comment-threads.js';
 
 // =============================================================================
 // Constants
@@ -23,9 +26,6 @@ const CONTEXT_SNIPPET_SIZE = 50;
 
 /** Maximum iterations for nested annotation stripping (safety limit) */
 const MAX_STRIP_ITERATIONS = 20;
-
-/** Maximum author name length in comments */
-const MAX_AUTHOR_LENGTH = 30;
 
 /** Maximum content length before heuristic assumes it's not a comment */
 const MAX_COMMENT_CONTENT_LENGTH = 200;
@@ -293,21 +293,14 @@ export function parseAnnotations(text: string): Annotation[] {
     }
 
     const ctx = getContext(match.index, match[0].length);
-    let commentText = commentContent;
-    let author = '';
-
-    // Extract author if present (format: "Author: comment")
-    const colonIdx = commentText.indexOf(':');
-    if (colonIdx > 0 && colonIdx < MAX_AUTHOR_LENGTH) {
-      author = commentText.slice(0, colonIdx).trim();
-      commentText = commentText.slice(colonIdx + 1).trim();
-    }
+    const { author, text: commentText, isReply } = splitCommentAuthor(commentContent);
 
     annotations.push({
       type: 'comment',
       match: match[0],
       content: commentText,
       author,
+      ...(isReply ? { isReply } : {}),
       position: match.index,
       line: getLine(match.index),
       ...ctx,
@@ -426,6 +419,73 @@ function orphanedMarkOpeners(text: string, keepComments: boolean): number[] {
 }
 
 /**
+ * Character ranges of the inline code spans of a text that lie outside its
+ * fenced code blocks. A span opens with a run of backticks and closes with the
+ * next run of the same length in the same paragraph.
+ */
+function codeSpanRanges(text: string, fences: Array<[number, number]>): Array<[number, number]> {
+  const ranges: Array<[number, number]> = [];
+  const run = /`+/g;
+  let fence = 0;
+  let m: RegExpExecArray | null;
+  while ((m = run.exec(text)) !== null) {
+    while (fence < fences.length && fences[fence]![1] <= m.index) fence++;
+    const inside = fences[fence];
+    if (inside && m.index >= inside[0]) {
+      run.lastIndex = inside[1];
+      continue;
+    }
+    const paragraphEnd = text.indexOf('\n\n', m.index);
+    const limit = Math.min(paragraphEnd === -1 ? text.length : paragraphEnd, inside ? inside[0] : text.length);
+    const closer = new RegExp(`(?<!\`)${m[0]}(?!\`)`, 'g');
+    closer.lastIndex = run.lastIndex;
+    const close = closer.exec(text);
+    if (close && close.index < limit) {
+      ranges.push([m.index, close.index + m[0].length]);
+      run.lastIndex = close.index + m[0].length;
+    }
+  }
+  return ranges;
+}
+
+const MARKER_TOKEN = /\{\+\+\}|\{--\}|\{~~\}|\{\+\+|\+\+\}|\{--|--\}|\{~~|~~\}|~>|\n[ \t]*\n/g;
+const BRACED_LITERALS = new Set(['{++}', '{--}', '{~~}']);
+
+/**
+ * Remove the markers that stripping could not pair: an opening or closing
+ * marker without its partner, and the `~>` of a substitution whose opening
+ * marker has no closing one in the same paragraph. Everything else stays as
+ * written: code (fenced or inline), a `~>` in running text, and `{++}`,
+ * `{--}`, `{~~}`, which are braced text such as the charge in `Ca^{++}`.
+ */
+function removeOrphanedMarkers(text: string): string {
+  const fences = fencedCodeRanges(text);
+  const code = [...fences, ...codeSpanRanges(text, fences)].sort((a, b) => a[0] - b[0]);
+
+  let out = '';
+  let last = 0;
+  let block = 0;
+  let inSubstitution = false;
+  for (const m of text.matchAll(MARKER_TOKEN)) {
+    const token = m[0];
+    while (block < code.length && code[block]![1] <= m.index) block++;
+    const range = code[block];
+    if (range && m.index >= range[0]) continue;
+    if (BRACED_LITERALS.has(token)) continue;
+    if (token.startsWith('\n')) {
+      inSubstitution = false;
+      continue;
+    }
+    if (token === '~>' && !inSubstitution) continue;
+    if (token === '{~~') inSubstitution = true;
+    else if (token === '~~}') inSubstitution = false;
+    out += text.slice(last, m.index);
+    last = m.index + token.length;
+  }
+  return out + text.slice(last);
+}
+
+/**
  * Strip annotations from text, applying changes
  * Handles nested annotations by iterating until stable
  * @param text - Markdown text with CriticMarkup annotations
@@ -484,25 +544,7 @@ export function stripAnnotations(text: string, options: StripOptions = {}): stri
     iterations++;
   } while (text !== prev && iterations < MAX_STRIP_ITERATIONS);
 
-  // Final cleanup of any remaining orphaned markers
-  // Orphaned closing markers
-  text = text.replace(/--\}(?:--\})+/g, '');
-  text = text.replace(/\+\+\}(?:\+\+\})+/g, '');
-  text = text.replace(/~~\}(?:~~\})+/g, '');
-  text = text.replace(/--\}/g, '');
-  text = text.replace(/\+\+\}/g, '');
-  text = text.replace(/~~\}/g, '');
-
-  // Orphaned opening markers
-  text = text.replace(/\{--(?:\{--)+/g, '');
-  text = text.replace(/\{\+\+(?:\{\+\+)+/g, '');
-  text = text.replace(/\{~~(?:\{~~)+/g, '');
-  text = text.replace(/\{--/g, '');
-  text = text.replace(/\{\+\+/g, '');
-  text = text.replace(/\{~~/g, '');
-  text = text.replace(/~>/g, '');
-
-  return text;
+  return removeOrphanedMarkers(text);
 }
 
 /**
@@ -685,7 +727,7 @@ export function formatCommentThread(
   comment: { author: string; text: string },
   replies: Array<{ author: string; text: string }> = []
 ): string {
-  return `{>>${comment.author}: ${comment.text}<<}` + replies.map((r) => `{>>↪ ${r.author}: ${r.text}<<}`).join('');
+  return `{>>${comment.author}: ${comment.text}<<}` + replies.map((r) => `{>>${REPLY_PREFIX}${r.author}: ${r.text}<<}`).join('');
 }
 
 /**

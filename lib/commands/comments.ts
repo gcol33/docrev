@@ -28,7 +28,8 @@ import {
   requireEditableMarkdown,
   InputError,
 } from './context.js';
-import type { Comment, Annotation } from '../types.js';
+import { appendReply, commentAuthorLabel } from '../comment-threads.js';
+import type { Annotation } from '../types.js';
 
 /**
  * Read one file for the multi-file navigation commands (next/prev/first/last/
@@ -46,20 +47,6 @@ async function readCommentSource(f: string): Promise<string | null> {
     }
     throw err;
   }
-}
-
-/**
- * Add a reply after a comment
- * @param text - Full document text
- * @param comment - Comment object with position and match
- * @param author - Reply author name
- * @param message - Reply message
- * @returns Updated text
- */
-function addReply(text: string, comment: Comment, author: string, message: string): string {
-  const replyAnnotation = `{>>${author}: ${message}<<}`;
-  const insertPos = comment.position + comment.match.length;
-  return text.slice(0, insertPos) + ' ' + replyAnnotation + text.slice(insertPos);
 }
 
 /**
@@ -210,11 +197,7 @@ export function register(program: Command): void {
 
         const result = await tuiCommentReview(text, {
           author,
-          addReply: (txt: string, comment: Annotation, auth: string, msg: string) => {
-            const replyAnnotation = `{>>${auth}: ${msg}<<}`;
-            const insertPos = comment.position + comment.match.length;
-            return txt.slice(0, insertPos) + ' ' + replyAnnotation + txt.slice(insertPos);
-          },
+          addReply: appendReply,
           setStatus: setCommentStatus,
         });
 
@@ -234,11 +217,7 @@ export function register(program: Command): void {
 
         const result = await interactiveCommentReview(text, {
           author,
-          addReply: (txt: string, comment: Comment, auth: string, msg: string) => {
-            const replyAnnotation = `{>>${auth}: ${msg}<<}`;
-            const insertPos = comment.position + comment.match.length;
-            return txt.slice(0, insertPos) + ' ' + replyAnnotation + txt.slice(insertPos);
-          },
+          addReply: appendReply,
           setCommentStatus,
         });
 
@@ -309,7 +288,7 @@ export function register(program: Command): void {
       for (let i = 0; i < comments.length; i++) {
         const c = comments[i];
         const statusIcon = c.resolved ? chalk.green('✓') : chalk.yellow('○');
-        const authorLabel = c.author ? chalk.blue(`[${c.author}]`) : chalk.dim('[Anonymous]');
+        const authorLabel = c.author ? chalk.blue(`[${commentAuthorLabel(c)}]`) : chalk.dim('[Anonymous]');
         const preview = c.content.length > 60 ? c.content.slice(0, 60) + '...' : c.content;
 
         console.log(`  ${chalk.bold(`#${i + 1}`)} ${statusIcon} ${authorLabel} ${chalk.dim(`L${c.line}`)}`);
@@ -465,7 +444,7 @@ export function register(program: Command): void {
       console.log();
       console.log(`  ${chalk.cyan(c.file)}:${c.line} ${chalk.dim(`#${c.number}`)}`);
       console.log();
-      if (c.author) console.log(`  ${chalk.blue(c.author)}`);
+      if (c.author) console.log(`  ${chalk.blue(commentAuthorLabel(c))}`);
       console.log(`  ${c.content}`);
       if (c.before) {
         console.log();
@@ -532,7 +511,7 @@ export function register(program: Command): void {
       console.log();
       console.log(`  ${chalk.cyan(c.file)}:${c.line} ${chalk.dim(`#${c.number}`)}`);
       console.log();
-      if (c.author) console.log(`  ${chalk.blue(c.author)}`);
+      if (c.author) console.log(`  ${chalk.blue(commentAuthorLabel(c))}`);
       console.log(`  ${c.content}`);
       if (c.before) {
         console.log();
@@ -580,7 +559,7 @@ export function register(program: Command): void {
           console.log();
           console.log(`  ${chalk.cyan(f)}:${c.line} #1 ${statusIcon}`);
           console.log();
-          if (c.author) console.log(`  ${chalk.blue(c.author)}`);
+          if (c.author) console.log(`  ${chalk.blue(commentAuthorLabel(c))}`);
           console.log(`  ${c.content}`);
           if (c.before) {
             console.log();
@@ -628,7 +607,7 @@ export function register(program: Command): void {
           console.log();
           console.log(`  ${chalk.cyan(f)}:${c.line} #${idx} ${statusIcon}`);
           console.log();
-          if (c.author) console.log(`  ${chalk.blue(c.author)}`);
+          if (c.author) console.log(`  ${chalk.blue(commentAuthorLabel(c))}`);
           console.log(`  ${c.content}`);
           if (c.before) {
             console.log();
@@ -939,7 +918,7 @@ export function register(program: Command): void {
         // Process in reverse order to maintain positions
         const sortedComments = [...comments].sort((a, b) => b.position - a.position);
         for (const comment of sortedComments) {
-          result = addReply(result, comment as Comment, author, options.message);
+          result = appendReply(result, comment, author, options.message);
           count++;
         }
         if (options.dryRun) {
@@ -959,7 +938,7 @@ export function register(program: Command): void {
           console.error(chalk.red(`Invalid comment number. File has ${allComments.length} comments.`));
           process.exit(1);
         }
-        const result = addReply(text, allComments[idx] as Comment, author, options.message);
+        const result = appendReply(text, allComments[idx]!, author, options.message);
         if (options.dryRun) {
           console.log(fmt.status('info', `Would add reply to comment #${options.number}`));
         } else {
@@ -985,7 +964,7 @@ export function register(program: Command): void {
 
       for (let i = 0; i < comments.length; i++) {
         const c = comments[i];
-        const authorLabel = c.author ? chalk.blue(`[${c.author}]`) : chalk.dim('[Anonymous]');
+        const authorLabel = c.author ? chalk.blue(`[${commentAuthorLabel(c)}]`) : chalk.dim('[Anonymous]');
         const preview = c.content.length > 100 ? c.content.slice(0, 100) + '...' : c.content;
 
         console.log(`\n${chalk.bold(`#${i + 1}`)} ${authorLabel}`);
@@ -999,7 +978,7 @@ export function register(program: Command): void {
         }
 
         if (answer.trim()) {
-          result = addReply(result, c as Comment, author, answer.trim());
+          result = appendReply(result, c, author, answer.trim());
           repliesAdded++;
           console.log(chalk.green('  ✓ Reply added'));
         }

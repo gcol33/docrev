@@ -13,6 +13,8 @@ export interface Annotation {
   content: string;
   replacement?: string;
   author?: string;
+  /** Comment carrying the reply marker (`↪ `) before its author. */
+  isReply?: boolean;
   position: number;
   line: number;
   before?: string;

@@ -79,3 +79,18 @@ test('stripAnnotations removes the opener of a mark span closed inside a removed
   );
   assert.strictEqual(stripAnnotations('A [anchor {--gone]{.mark}--} tail.'), 'A anchor  tail.');
 });
+
+test('stripAnnotations keeps ~> and braced signs that are not CriticMarkup debris', () => {
+  assert.strictEqual(stripAnnotations('c ~> d and {++new++} text'), 'c ~> d and new text');
+  assert.strictEqual(stripAnnotations('Ca$^{++}$ and SO$_4^{--}$'), 'Ca$^{++}$ and SO$_4^{--}$');
+});
+
+test('stripAnnotations leaves unpaired markers inside code alone', () => {
+  const text = 'Run `gem ~> 1.2` or `{++i;}` then\n\n```c\nwhile (n) {n--}\n```\n';
+  assert.strictEqual(stripAnnotations(text), text);
+});
+
+test('stripAnnotations still removes unpaired markers in prose', () => {
+  assert.strictEqual(stripAnnotations('text --}--} more {--{-- text ++} x'), 'text  more  text  x');
+  assert.strictEqual(stripAnnotations('a {~~old~>new and\n\nb ~> c'), 'a oldnew and\n\nb ~> c');
+});

@@ -170,6 +170,8 @@ text{>>Author1: comment<<}{>>Author2: reply<<}
 text{>>Author1: comment<<} more text {>>Author2: reply<<}
 ```
 
+In a file synced from Word, replies carry `↪ ` before the author (`{>>↪ Author2: reply<<}`) and an unmarked comment starts its own thread even when adjacent. `docrev reply` adds the marker in such files.
+
 ### Author name not set
 
 ```bash

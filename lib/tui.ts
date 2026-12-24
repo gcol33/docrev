@@ -6,6 +6,7 @@
 import chalk from 'chalk';
 import * as readline from 'readline';
 import type { Annotation } from './types.js';
+import { commentAuthorLabel } from './comment-threads.js';
 import type { DocumentSession } from './undo.js';
 
 // =============================================================================
@@ -166,7 +167,7 @@ export function progressIndicator(current: number, total: number, width: number 
  */
 export function formatCommentCard(comment: Annotation, index: number, total: number, width: number = 70): string[] {
   const statusIcon = comment.resolved ? chalk.green('\u2713') : chalk.yellow('\u25CB');
-  const author = comment.author || 'Anonymous';
+  const author = commentAuthorLabel(comment);
 
   const content: string[] = [];
 
