@@ -227,6 +227,15 @@ describe('CLI: rev citations', () => {
     assert.ok(stdout.length >= 0);
   });
 
+  it('counts each missing key once in the closing line', () => {
+    fs.writeFileSync(path.join(tempDir, 'paper.md'), 'See [@Ghost2020] and again [@Ghost2020].');
+    fs.writeFileSync(path.join(tempDir, 'references.bib'), '@article{Smith2020, title={Test}}');
+
+    const { stdout, code } = runCli('citations', { cwd: tempDir, expectError: true });
+    assert.ok(stdout.includes('1 cited key(s) missing from references.bib'), stdout);
+    assert.notStrictEqual(code, 0);
+  });
+
   it('lists the first ten unused entries and counts the rest', () => {
     const keys = Array.from({ length: 13 }, (_, i) => `Unused${String(i + 1).padStart(2, '0')}`);
     fs.writeFileSync(path.join(tempDir, 'paper.md'), 'See [@Smith2020] for details.');
@@ -397,15 +406,15 @@ describe('rev lint citations', () => {
 });
 
 describe('rev check citation report', () => {
-  it('names the missing citation keys', () => {
+  it('counts the missing keys it names, with how often each is cited', () => {
     fs.writeFileSync(path.join(tempDir, 'rev.yaml'), 'title: Test\nsections:\n  - a.md\n');
     fs.writeFileSync(
       path.join(tempDir, 'a.md'),
-      'Body text long enough that the section is not reported as empty by lint.\n\nSee [@Ghost2020] and again [@Ghost2020; @Known2019].\n'
+      'Body text long enough that the section is not reported as empty by lint.\n\nSee [@Ghost2020] and again [@Ghost2020; @Known2019; @Lost2018].\n'
     );
     fs.writeFileSync(path.join(tempDir, 'references.bib'), '@article{Known2019,\n  title = {A},\n  year = {2019}\n}\n');
     const result = runCli('check', { expectError: true });
-    assert.ok(result.stdout.includes('2 missing citation(s): Ghost2020'), result.stdout);
+    assert.ok(result.stdout.includes('2 missing citation(s): Ghost2020 (cited 2 times), Lost2018'), result.stdout);
     assert.ok(!result.stdout.includes('[object Object]'), result.stdout);
   });
 });

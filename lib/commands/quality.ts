@@ -456,10 +456,12 @@ export function register(program: Command): void {
         const result = validateCitations(existingSections, bibFile);
 
         if (result.missing.length > 0) {
-          const missingKeys = [...new Set(result.missing.map((c) => c.key))];
-          console.log(chalk.red(`   ✗ ${result.missing.length} missing citation(s): ${missingKeys.slice(0, 3).join(', ')}${missingKeys.length > 3 ? '...' : ''}`));
+          const timesCited = new Map<string, number>();
+          for (const { key } of result.missing) timesCited.set(key, (timesCited.get(key) ?? 0) + 1);
+          const named = [...timesCited].slice(0, 3).map(([key, n]) => (n > 1 ? `${key} (cited ${n} times)` : key));
+          console.log(chalk.red(`   ✗ ${timesCited.size} missing citation(s): ${named.join(', ')}${timesCited.size > 3 ? '...' : ''}`));
           hasErrors = true;
-          totalIssues += result.missing.length;
+          totalIssues += timesCited.size;
         }
         if (result.unused.length > 0) {
           console.log(chalk.yellow(`   ⚠ ${result.unused.length} unused citation(s)`));

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`docrev citations` lists unused entries when there are more than ten**: the first ten, then the count of the rest.
 - **Citations in code blocks and HTML comments are not counted**, in `docrev citations`, `docrev check`, `docrev lint` and the journal reference count. A group that continues on the next line, `[@a2020;` / `@b2021]`, is read as one group.
 - **Cross-reference labels are recognised alike everywhere.** `@Fig:map` is not counted as a journal reference, and the spelling check leaves out `@sec:` and `@lst:` labels and labels containing a hyphen.
+- **`docrev check` and `docrev citations` count each missing key once**; `check` adds how often a key is cited, `1 missing citation(s): Ghost2020 (cited 2 times)`.
 
 ## [0.18.0] - 2026-11-12
 

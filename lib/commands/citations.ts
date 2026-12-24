@@ -99,7 +99,7 @@ export function register(program: Command): void {
       if (stats.missing === 0) {
         console.log(fmt.status('success', 'All citations valid'));
       } else {
-        console.log(fmt.status('warning', `${stats.missing} citation(s) missing from ${options.bib}`));
+        console.log(fmt.status('warning', `${stats.missingKeys.length} cited key(s) missing from ${options.bib}`));
         process.exit(1);
       }
     });
