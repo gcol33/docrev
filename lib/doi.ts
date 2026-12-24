@@ -7,6 +7,7 @@ import * as fs from 'fs';
 import type { BibEntry, DoiCheckResult, BibtexFetchResult, DoiLookupResult, BibCheckResult } from './types.js';
 import { crossrefLimiter, dataciteLimiter, doiOrgLimiter } from './rate-limiter.js';
 import { getCachedDoi, cacheDoi } from './doi-cache.js';
+import { parseBibFields, bibPlainText } from './bibtex.js';
 
 // Entry types that typically don't have DOIs
 const NO_DOI_TYPES = new Set([
@@ -87,34 +88,20 @@ export function parseBibEntries(bibPath: string): BibEntry[] {
 
     const entryContent = content.slice(startPos, entryEnd);
 
-    // Extract DOI field
-    const doiMatch = entryContent.match(/\bdoi\s*=\s*[{"]([^}"]+)[}"]/i);
-    let doi = doiMatch ? doiMatch[1]!.trim() : null;
+    const fields = parseBibFields(entryContent);
 
-    // Clean DOI - remove URL prefix if present
-    if (doi) {
-      doi = doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
-    }
+    // DOI without a resolver prefix
+    const doi = (fields.get('doi') ?? '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '') || null;
 
-    // Extract title for display
-    const titleMatch = entryContent.match(/\btitle\s*=\s*[{"]([^}"]+)[}"]/i);
-    const title = titleMatch ? titleMatch[1]!.trim().slice(0, 60) : '';
+    const title = bibPlainText(fields.get('title') ?? '');
+    const authorRaw = (fields.get('author') ?? '').trim();
+    const journal = bibPlainText(fields.get('journal') ?? '');
 
-    // Extract author for lookup
-    const authorMatch = entryContent.match(/\bauthor\s*=\s*[{"]([^}"]+)[}"]/i);
-    const authorRaw = authorMatch ? authorMatch[1]!.trim() : '';
+    const yearMatch = (fields.get('year') ?? '').match(/\d{4}/);
+    const year = yearMatch ? parseInt(yearMatch[0]) : null;
 
-    // Extract year
-    const yearMatch = entryContent.match(/\byear\s*=\s*[{"]?(\d{4})[}""]?/i);
-    const year = yearMatch ? parseInt(yearMatch[1]!) : null;
-
-    // Extract journal
-    const journalMatch = entryContent.match(/\bjournal\s*=\s*[{"]([^}"]+)[}"]/i);
-    const journal = journalMatch ? journalMatch[1]!.trim() : '';
-
-    // Check for skip marker: nodoi = {true} or nodoi = true
-    const skipMatch = entryContent.match(/\bnodoi\s*=\s*[{"]?(true|yes|1)[}""]?/i);
-    const skip = !!skipMatch;
+    // Skip marker: nodoi = {true} or nodoi = true
+    const skip = /^(true|yes|1)$/i.test((fields.get('nodoi') ?? '').trim());
 
     // Check for comment marker immediately before entry: % no-doi
     // Only look at the text between the last entry end (or start) and this entry
@@ -127,7 +114,7 @@ export function parseBibEntries(bibPath: string): BibEntry[] {
     entries.push({
       key,
       type,
-      doi: doi || null,
+      doi,
       title,
       authorRaw,
       year,

@@ -24,6 +24,11 @@ interface OrcidOptions {
   badge?: boolean;
 }
 
+/** A title cut to one terminal line. */
+function shortTitle(title: string): string {
+  return title.length > 60 ? title.slice(0, 59) + '…' : title;
+}
+
 /**
  * Register DOI commands with the program
  */
@@ -111,7 +116,7 @@ export function register(program: Command): void {
             console.log(chalk.yellow('Missing DOIs (should have DOI):'));
             for (const e of missing) {
               console.log(`  ${chalk.bold(e.key)} [${e.type}]`);
-              if (e.title) console.log(chalk.dim(`    "${e.title}"`));
+              if (e.title) console.log(chalk.dim(`    "${shortTitle(e.title)}"`));
             }
             console.log();
           }
@@ -331,7 +336,7 @@ export function register(program: Command): void {
             const yearMismatch = entryYear && foundYear && Math.abs(entryYear - foundYear) > 1;
 
             console.log(`  ${conf} ${chalk.bold(entry.key)} (${entryYear || '?'})`);
-            console.log(chalk.dim(`     Title: ${entry.title}`));
+            console.log(chalk.dim(`     Title: ${shortTitle(entry.title)}`));
             console.log(chalk.cyan(`     DOI: ${result.doi}`));
 
             if (result.metadata?.journal) {
