@@ -272,6 +272,19 @@ describe('generateResponseLetter', () => {
     assert.ok(letter.includes('- Pending: 1'), letter);
   });
 
+  it('lists and counts a reviewer whose name contains Claude', () => {
+    const comments = [
+      { author: 'Claude Monet', text: 'Q1', replies: [], file: '', line: 1 },
+      { author: 'claude', text: 'suggestion', replies: [], file: '', line: 2 },
+    ];
+
+    const letter = generateResponseLetter(comments);
+
+    assert.ok(letter.includes('## Claude Monet'), letter);
+    assert.ok(!letter.includes('## claude'), letter);
+    assert.ok(letter.includes('- Total comments: 1'), letter);
+  });
+
   it('should support custom title', () => {
     const letter = generateResponseLetter([], { title: 'Custom Title' });
 

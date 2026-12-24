@@ -105,6 +105,16 @@ export function groupByReviewer(comments: CommentWithReplies[]): Map<string, Com
 }
 
 /**
+ * The comments a response letter answers: all but the author's own and those
+ * of the Claude assistant, whose author name is exactly "Claude". A reviewer
+ * whose name contains either name is kept.
+ */
+export function reviewerComments(comments: CommentWithReplies[], authorName: string): CommentWithReplies[] {
+  const own = new Set(['claude', authorName.toLowerCase()]);
+  return comments.filter((c) => !own.has(c.author.toLowerCase()));
+}
+
+/**
  * Generate response letter in Markdown format
  */
 export function generateResponseLetter(comments: CommentWithReplies[], options: ResponseOptions = {}): string {
@@ -122,7 +132,8 @@ export function generateResponseLetter(comments: CommentWithReplies[], options: 
   lines.push('');
 
   // Group by reviewer
-  const grouped = groupByReviewer(comments);
+  const listed = reviewerComments(comments, authorName);
+  const grouped = groupByReviewer(listed);
 
   // Sort reviewers (put known reviewer names first, then others)
   const reviewers = [...grouped.keys()].sort((a, b) => {
@@ -135,16 +146,12 @@ export function generateResponseLetter(comments: CommentWithReplies[], options: 
   });
 
   for (const reviewer of reviewers) {
-    // Skip if this is the author's own comments (replies)
-    if (reviewer.toLowerCase() === authorName.toLowerCase()) continue;
-    if (reviewer.toLowerCase() === 'claude') continue;
-
-    const reviewerComments = grouped.get(reviewer)!;
+    const fromReviewer = grouped.get(reviewer)!;
     lines.push(`## ${reviewer}`);
     lines.push('');
 
-    for (let i = 0; i < reviewerComments.length; i++) {
-      const c = reviewerComments[i];
+    for (let i = 0; i < fromReviewer.length; i++) {
+      const c = fromReviewer[i];
       if (!c) continue;
 
       lines.push(`### Comment ${i + 1}`);
@@ -182,10 +189,6 @@ export function generateResponseLetter(comments: CommentWithReplies[], options: 
   }
 
   // Summary stats
-  const listed = comments.filter(c =>
-    c.author.toLowerCase() !== 'claude' &&
-    c.author.toLowerCase() !== authorName.toLowerCase()
-  );
   const totalComments = listed.length;
   const answered = listed.filter(c => c.replies.length > 0).length;
 

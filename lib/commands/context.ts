@@ -124,6 +124,7 @@ export {
   collectComments,
   generateResponseLetter,
   groupByReviewer,
+  reviewerComments,
 } from '../response.js';
 
 export {

@@ -29,10 +29,11 @@ afterEach(() => {
  * Run the CLI command and return output
  */
 function runCli(args, options = {}) {
-  const { cwd = tempDir, expectError = false } = options;
+  const { cwd = tempDir, expectError = false, env = {} } = options;
   try {
     const result = execSync(`"${TSX_PATH}" "${CLI_PATH}" ${args}`, {
       cwd,
+      env: { ...process.env, ...env },
       encoding: 'utf-8',
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -307,6 +308,21 @@ More {>>Reviewer 2: Add details<<} there.
 
     const { stdout } = runCli(`response "${mdPath}"`);
     assert.ok(stdout.includes('Reviewer') || stdout.includes('Response'));
+  });
+
+  it('shows the reviewers the letter lists', () => {
+    fs.writeFileSync(
+      path.join(tempDir, 'paper.md'),
+      'One {>>Claude Monet: Clarify<<} two {>>Claude: Suggestion<<} three {>>Me: Own note<<} four.\n'
+    );
+
+    fs.writeFileSync(path.join(tempDir, '.revrc'), JSON.stringify({ userName: 'Me' }));
+
+    const { stdout } = runCli('response paper.md', { env: { HOME: tempDir, USERPROFILE: tempDir } });
+    const letter = fs.readFileSync(path.join(tempDir, 'response-letter.md'), 'utf-8');
+    assert.ok(letter.includes('## Claude Monet'), letter);
+    assert.ok(stdout.includes('Claude Monet'), stdout);
+    assert.ok(!/Claude(?! Monet)|\bMe\b/.test(stdout), stdout);
   });
 });
 

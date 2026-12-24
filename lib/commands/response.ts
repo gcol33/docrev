@@ -13,6 +13,7 @@ import {
   collectComments,
   generateResponseLetter,
   groupByReviewer,
+  reviewerComments,
   getUserName,
 } from './context.js';
 
@@ -83,8 +84,9 @@ export function register(program: Command): void {
         return;
       }
 
+      const authorName = options.author || getUserName() || 'Author';
       const letter = generateResponseLetter(comments, {
-        authorName: options.author || getUserName() || 'Author',
+        authorName,
         includeContext: options.context !== false,
         includeLocation: options.location !== false,
       });
@@ -92,16 +94,12 @@ export function register(program: Command): void {
       const outputPath = options.output || 'response-letter.md';
       fs.writeFileSync(outputPath, letter, 'utf-8');
 
-      const grouped = groupByReviewer(comments);
-      const reviewers = [...grouped.keys()].filter(r =>
-        !r.toLowerCase().includes('claude') &&
-        r.toLowerCase() !== (options.author || '').toLowerCase()
-      );
+      const grouped = groupByReviewer(reviewerComments(comments, authorName));
 
       console.log(fmt.header('Response Letter Generated'));
       console.log();
 
-      const rows = reviewers.map(r => [r, grouped.get(r)!.length.toString()]);
+      const rows = [...grouped].map(([reviewer, theirs]) => [reviewer, theirs.length.toString()]);
       console.log(fmt.table(['Reviewer', 'Comments'], rows));
       console.log();
       console.log(fmt.status('success', `Created ${outputPath}`));
