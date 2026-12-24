@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`docrev journey check` reports what a paragraph assumes before the text has introduced it.** A journey entry lists what it relies on in `- assumes: item; item` and what it makes available to later paragraphs in `- introduces: item; item`. An assumed item that only a later entry introduces is `assumed-early` and fails `docrev check`; one that no entry introduces is `assumed-unsupplied`. A Terms entry of information.md supplies its forms from its `defined:` and `glossed:` paragraphs on, `known` terms and items written `reader: ...` are what the audience brings, `nothing ...` records a clean paragraph, and an abstract supplies only other summaries. `float-early` reports a figure or table that stands before the first paragraph citing it by `@fig:`/`@tbl:`.
 
+### Fixed
+
+- **`docrev response` reads comment threads the way the Word build does.** Two reviewer comments in one paragraph were read as a comment and its reply, so the second was missing from the letter, and a comment spanning several lines was not found. A reply is now a comment marked `↪ `, or, in a file without markers, a comment directly after the one it answers; comments inside code blocks are left out and a `[RESOLVED]` marker no longer appears in the letter.
+- **`docrev reply` threads in files synced from Word.** In a file whose replies carry `↪ `, the reply is written with the marker; unmarked, it became a separate comment in Word. Replies added one after another in the interactive modes land after their own comment.
+- **Comment authors.** A reply is listed under its author (`Ben`, flagged as reply) and no longer under `↪ Ben`; `https://`, `10:30` or `1:2` at the start of an unauthored comment is not read as an author.
+- **`stripAnnotations` keeps text that only looks like a leftover marker.** A `~>` in running text, `{++}`/`{--}` as in `Ca^{++}`, and unpaired markers inside inline or fenced code are no longer deleted.
+- **`docrev doi lookup` searches with the whole title.** Title, author and journal were cut at the first closing brace (`{Pinus}`) and the title at 60 characters. BibTeX fields are now read with matched braces, quoted and bare values, and `#` concatenation.
+- **`docrev citations` lists unused entries when there are more than ten**: the first ten, then the count of the rest.
+
 ## [0.18.0] - 2026-11-12
 
 ### Added
