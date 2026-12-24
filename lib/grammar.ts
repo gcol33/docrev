@@ -9,6 +9,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { fencedLines } from './code-fences.js';
 
 // Default dictionary location
 const DEFAULT_DICT_NAME = '.rev-dictionary';
@@ -220,13 +221,14 @@ export function checkGrammar(text: string, options: CheckGrammarOptions = {}): G
 
   // Split into lines for line number tracking
   const lines = text.split('\n');
+  const fenced = fencedLines(lines);
 
   for (let lineNum = 0; lineNum < lines.length; lineNum++) {
     const line = lines[lineNum];
     if (!line) continue;
 
-    // Skip code blocks and YAML frontmatter
-    if (line.trim().startsWith('```') || line.trim().startsWith('---')) {
+    // Skip code blocks and YAML frontmatter delimiters
+    if (fenced[lineNum] || line.trim().startsWith('---')) {
       continue;
     }
 

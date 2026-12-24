@@ -14,6 +14,7 @@ import { exec } from 'child_process';
 import { promisify } from 'util';
 import AdmZip from 'adm-zip';
 import { parseString } from 'xml2js';
+import { fencedLines } from './code-fences.js';
 import type { Equation, EquationStats, WordEquationResult } from './types.js';
 
 const execAsync = promisify(exec);
@@ -39,6 +40,7 @@ async function getMathMLConverter(): Promise<any> {
 export function extractEquations(text: string, file: string = ''): Equation[] {
   const equations: Equation[] = [];
   const lines = text.split('\n');
+  const fenced = fencedLines(lines);
 
   let inDisplayMath = false;
   let displayMathStart = 0;
@@ -46,10 +48,7 @@ export function extractEquations(text: string, file: string = ''): Equation[] {
 
   for (let lineNum = 0; lineNum < lines.length; lineNum++) {
     const line = lines[lineNum];
-    if (!line) continue;
-
-    // Skip code blocks
-    if (line.trim().startsWith('```')) continue;
+    if (!line || fenced[lineNum]) continue;
 
     // Handle inline math ($...$) in a segment of text
     // Careful not to match $$ or escaped \$

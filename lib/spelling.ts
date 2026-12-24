@@ -17,6 +17,7 @@ import dictionaryEn from 'dictionary-en';
 import dictionaryEnGb from 'dictionary-en-gb';
 import { scientificWords } from './scientific-words.js';
 import { CROSSREF_TYPES } from './crossref.js';
+import { fencedLines } from './code-fences.js';
 import type { SpellingIssue, SpellingResult } from './types.js';
 
 const CROSSREF = new RegExp(`@(?:${CROSSREF_TYPES}):[a-zA-Z0-9_-]+`, 'gi');
@@ -199,7 +200,7 @@ export function clearCache(): void {
 export function extractWords(text: string): WordLocation[] {
   const words: WordLocation[] = [];
   const lines = text.split('\n');
-  let inCodeBlock = false;
+  const fenced = fencedLines(lines);
   let inFrontmatter = false;
 
   for (let lineNum = 0; lineNum < lines.length; lineNum++) {
@@ -219,14 +220,7 @@ export function extractWords(text: string): WordLocation[] {
       continue;
     }
 
-    // Track code blocks
-    if (trimmed.startsWith('```')) {
-      inCodeBlock = !inCodeBlock;
-      continue;
-    }
-    if (inCodeBlock) {
-      continue;
-    }
+    if (fenced[lineNum]) continue;
 
     // Skip URLs and paths
     if (trimmed.startsWith('http') || trimmed.startsWith('/')) {

@@ -10,6 +10,7 @@ import { loadCustomProfiles } from './plugins.js';
 import { countWords, countTableCellWords, countFigureCaptionWords } from './utils.js';
 import { renderBibliography } from './bibliography.js';
 import { citableText } from './citations.js';
+import { blankRanges, fencedCodeRanges } from './code-fences.js';
 import { isCrossrefKey } from './crossref.js';
 
 /**
@@ -451,7 +452,8 @@ function extractSections(text: string): string[] {
   const headerPattern = /^#+\s+(.+)$/gm;
   let match: RegExpExecArray | null;
 
-  while ((match = headerPattern.exec(text)) !== null) {
+  const source = blankRanges(text, fencedCodeRanges(text));
+  while ((match = headerPattern.exec(source)) !== null) {
     if (match[1]) {
       sections.push(match[1].trim());
     }
@@ -572,7 +574,8 @@ function findRemovedSpans(text: string, extraStatementHeadings: string[]): Remov
   const headings: { index: number; level: number; line: string }[] = [];
   let m: RegExpExecArray | null;
   HEADING_LINE.lastIndex = 0;
-  while ((m = HEADING_LINE.exec(text)) !== null) {
+  const source = blankRanges(text, fencedCodeRanges(text));
+  while ((m = HEADING_LINE.exec(source)) !== null) {
     headings.push({ index: m.index, level: m[1]!.length, line: m[0] });
   }
 

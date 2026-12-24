@@ -23,6 +23,7 @@
 
 import { stripAnnotations } from './annotations.js';
 import { wordOverlapSimilarity } from './anchor-match.js';
+import { fencedLines } from './code-fences.js';
 import * as path from 'path';
 import type { JourneyEntryType, ManuscriptBlock, ManuscriptMatter } from './types.js';
 
@@ -40,7 +41,6 @@ export function paragraphRefs(value: string): string[] {
 const PARAGRAPH_MARKER_GLOBAL = /<!--\s*@p:\S+?\s*-->\n?/g;
 
 const HEADING_LINE = /^(#{1,6})\s+(.+)$/;
-const FENCE_LINE = /^\s*(```+|~~~+)/;
 const LIST_ITEM = /^\s*(?:\d+[.)]|[-*+])\s+/;
 const LIST_ITEM_MARKER = /^\s*(?:\d+[.)]|[-*+])\s+<!--\s*@p:(\S+?)\s*-->\s*(.*)$/;
 const HTML_COMMENT_GLOBAL = /<!--[\s\S]*?-->/g;
@@ -107,13 +107,11 @@ function splitIntoRawBlocks(content: string): SegmentedContent {
   const blocks: RawBlock[] = [];
   let current: string[] = [];
   let currentStart = -1;
-  let inFence = false;
+  const fenced = fencedLines(lines);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? '';
-    if (FENCE_LINE.test(line)) inFence = !inFence;
-
-    if (line.trim() === '' && !inFence) {
+    if (line.trim() === '' && !fenced[i]) {
       if (current.length > 0) {
         blocks.push({ text: current.join('\n'), startLineIdx: currentStart });
         current = [];

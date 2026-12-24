@@ -5,6 +5,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import YAML from 'yaml';
+import { fencedLines } from './code-fences.js';
 import type { SectionConfig, SectionsConfig, ExtractedSection } from './types.js';
 
 /**
@@ -42,15 +43,9 @@ export interface MarkdownHeading {
  */
 export function findMarkdownHeadings(lines: string[]): MarkdownHeading[] {
   const headings: MarkdownHeading[] = [];
-  let fence: string | null = null;
+  const fenced = fencedLines(lines);
   lines.forEach((line, i) => {
-    const marker = line.match(/^\s{0,3}(`{3,}|~{3,})/)?.[1];
-    if (marker) {
-      if (fence === null) fence = marker;
-      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
-      return;
-    }
-    if (fence !== null) return;
+    if (fenced[i]) return;
     const m = line.match(/^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/);
     if (m?.[1] && m[2] !== undefined) {
       const text = m[2].replace(/\s+\{[^{}]*\}$/, '').trim();
@@ -60,23 +55,24 @@ export function findMarkdownHeadings(lines: string[]): MarkdownHeading[] {
   return headings;
 }
 
+/** Group 1 of the first line outside fenced code that matches `heading`, trimmed. */
+function firstHeadingText(content: string, heading: RegExp): string | null {
+  const lines = content.split('\n');
+  const fenced = fencedLines(lines);
+  for (const [i, line] of lines.entries()) {
+    const text = fenced[i] ? undefined : line.match(heading)?.[1];
+    if (text) return text.trim();
+  }
+  return null;
+}
+
 /**
  * Extract header from a markdown file
  */
 export function extractHeader(filePath: string): string | null {
   if (!fs.existsSync(filePath)) return null;
 
-  const content = fs.readFileSync(filePath, 'utf-8');
-  const lines = content.split('\n');
-
-  for (const line of lines) {
-    const match = line.match(/^#\s+(.+)$/);
-    if (match && match[1]) {
-      return match[1].trim();
-    }
-  }
-
-  return null;
+  return firstHeadingText(fs.readFileSync(filePath, 'utf-8'), /^#\s+(.+)$/);
 }
 
 /**
@@ -90,15 +86,7 @@ export function extractHeader(filePath: string): string | null {
 export function extractFirstHeading(filePath: string): string | null {
   if (!fs.existsSync(filePath)) return null;
 
-  const content = fs.readFileSync(filePath, 'utf-8');
-  for (const line of content.split('\n')) {
-    const match = line.match(/^#{1,6}\s+(.+)$/);
-    if (match && match[1]) {
-      return match[1].trim();
-    }
-  }
-
-  return null;
+  return firstHeadingText(fs.readFileSync(filePath, 'utf-8'), /^#{1,6}\s+(.+)$/);
 }
 
 /**

@@ -5,6 +5,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { stripAnnotations } from './annotations.js';
+import { codeAndCommentRanges, removeRanges } from './code-fences.js';
 
 /**
  * Find the docrev package root by walking up from a directory inside the
@@ -76,10 +77,10 @@ function stripListMarkers(text: string): string {
 // substitutions stay, deletions and comments go), so a reviewer's multi-line comment
 // never counts toward the manuscript.
 export function countWords(text: string): number {
-  const withoutComments = stripListMarkers(stripAnnotations(text).replace(/<!--[\s\S]*?-->/g, ''));
-  const withoutFrontmatter = withoutComments.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, '');
-  const withoutCode = withoutFrontmatter.replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1/gm, '');
-  const withoutTables = withoutCode
+  const resolved = stripAnnotations(text);
+  const prose = stripListMarkers(removeRanges(resolved, codeAndCommentRanges(resolved)));
+  const withoutFrontmatter = prose.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, '');
+  const withoutTables = withoutFrontmatter
     .split('\n')
     .filter(line => !/^\s*\|/.test(line))
     .join('\n');

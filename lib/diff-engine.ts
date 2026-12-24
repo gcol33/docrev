@@ -24,6 +24,7 @@ import {
   restoreTables,
 } from './protect-restore.js';
 import { normalizeWhitespace } from './utils.js';
+import { fencedCodeRanges, removeRanges } from './code-fences.js';
 import type { WordTable } from './word-extraction.js';
 
 // ============================================
@@ -122,7 +123,7 @@ export function fixCitationAnnotations(text: string, originalMd: string): string
  * Strip markdown syntax to get plain text
  */
 function stripMarkdownSyntax(md: string): string {
-  return md
+  return removeRanges(md, fencedCodeRanges(md))
     .replace(/^---[\s\S]*?---\n*/m, '')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/(\*\*|__)(.*?)\1/g, '$2')
@@ -130,7 +131,6 @@ function stripMarkdownSyntax(md: string): string {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, '')
     .replace(/`([^`]+)`/g, '$1')
-    .replace(/```[\s\S]*?```/g, '')
     .replace(/^>\s*/gm, '')
     .replace(/^[-*_]{3,}\s*$/gm, '')
     .replace(/^[\s]*[-*+]\s+/gm, '')

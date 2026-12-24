@@ -11,7 +11,7 @@
 
 import type { Annotation, AnnotationCounts, StripOptions, CommentFilterOptions } from './types.js';
 import { REPLY_PREFIX, splitCommentAuthor } from './comment-threads.js';
-import { fencedCodeRanges } from './code-fences.js';
+import { codeSpanRanges, fencedCodeRanges } from './code-fences.js';
 
 export { appendReply, commentAuthorLabel, splitCommentAuthor } from './comment-threads.js';
 
@@ -388,36 +388,6 @@ function orphanedMarkOpeners(text: string, keepComments: boolean): number[] {
     }
   }
   return [...openers].sort((a, b) => a - b);
-}
-
-/**
- * Character ranges of the inline code spans of a text that lie outside its
- * fenced code blocks. A span opens with a run of backticks and closes with the
- * next run of the same length in the same paragraph.
- */
-function codeSpanRanges(text: string, fences: Array<[number, number]>): Array<[number, number]> {
-  const ranges: Array<[number, number]> = [];
-  const run = /`+/g;
-  let fence = 0;
-  let m: RegExpExecArray | null;
-  while ((m = run.exec(text)) !== null) {
-    while (fence < fences.length && fences[fence]![1] <= m.index) fence++;
-    const inside = fences[fence];
-    if (inside && m.index >= inside[0]) {
-      run.lastIndex = inside[1];
-      continue;
-    }
-    const paragraphEnd = text.indexOf('\n\n', m.index);
-    const limit = Math.min(paragraphEnd === -1 ? text.length : paragraphEnd, inside ? inside[0] : text.length);
-    const closer = new RegExp(`(?<!\`)${m[0]}(?!\`)`, 'g');
-    closer.lastIndex = run.lastIndex;
-    const close = closer.exec(text);
-    if (close && close.index < limit) {
-      ranges.push([m.index, close.index + m[0].length]);
-      run.lastIndex = close.index + m[0].length;
-    }
-  }
-  return ranges;
 }
 
 const MARKER_TOKEN = /\{\+\+\}|\{--\}|\{~~\}|\{\+\+|\+\+\}|\{--|--\}|\{~~|~~\}|~>|\n[ \t]*\n/g;
