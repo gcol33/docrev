@@ -50,6 +50,19 @@ test('comment syntax inside a fenced code block is not a comment', () => {
   assert.strictEqual(comments[0].content, 'real');
 });
 
+test('fenced code blocks are recognised in a file with \\r\\n line endings', () => {
+  const text = '```\r\nx {>>A: in code<<}\r\n```\r\n\r\nProse {>>A: real<<}\r\n';
+  const comments = getComments(text);
+  assert.strictEqual(comments.length, 1);
+  assert.strictEqual(comments[0].content, 'real');
+});
+
+test('a line that starts with inline code in triple backticks opens no fence', () => {
+  const comments = getComments('```foo``` is inline code.\n\nProse {>>A: real<<}\n');
+  assert.strictEqual(comments.length, 1);
+  assert.strictEqual(comments[0].content, 'real');
+});
+
 test('stripAnnotations keeps brackets whose partner is on another line or absent', () => {
   const wrappedCitation = 'see [@a2020;\n@b2021] end.';
   assert.strictEqual(stripAnnotations(wrappedCitation), wrappedCitation);

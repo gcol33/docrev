@@ -47,18 +47,20 @@ const PATTERNS = {
  * Character ranges of the fenced code blocks (``` or ~~~) of a text, fence
  * lines included. A fence closes on a line of the same character, at least as
  * long as the opening one and with no info string; an unclosed fence runs to
- * the end of the text.
+ * the end of the text. The info string of a backtick fence holds no backtick,
+ * so a line that starts with inline code (```x``` ...) opens nothing. Lines
+ * may end in \r\n.
  */
 function fencedCodeRanges(text: string): Array<[number, number]> {
   const ranges: Array<[number, number]> = [];
   let open: { marker: string; start: number } | null = null;
   let offset = 0;
   for (const line of text.split('\n')) {
-    const m = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    const m = line.match(/^ {0,3}(`{3,}|~{3,})([^\r]*)\r?$/);
     const marker = m?.[1];
     if (marker) {
       if (open === null) {
-        open = { marker, start: offset };
+        if (marker[0] === '~' || !(m[2] ?? '').includes('`')) open = { marker, start: offset };
       } else if (marker[0] === open.marker[0] && marker.length >= open.marker.length && (m[2] ?? '').trim() === '') {
         ranges.push([open.start, offset + line.length]);
         open = null;
