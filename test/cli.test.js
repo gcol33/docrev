@@ -366,3 +366,17 @@ describe('rev lint / rev check cross-references', () => {
     });
   }
 });
+
+describe('rev check citation report', () => {
+  it('names the missing citation keys', () => {
+    fs.writeFileSync(path.join(tempDir, 'rev.yaml'), 'title: Test\nsections:\n  - a.md\n');
+    fs.writeFileSync(
+      path.join(tempDir, 'a.md'),
+      'Body text long enough that the section is not reported as empty by lint.\n\nSee [@Ghost2020] and again [@Ghost2020; @Known2019].\n'
+    );
+    fs.writeFileSync(path.join(tempDir, 'references.bib'), '@article{Known2019,\n  title = {A},\n  year = {2019}\n}\n');
+    const result = runCli('check', { expectError: true });
+    assert.ok(result.stdout.includes('2 missing citation(s): Ghost2020'), result.stdout);
+    assert.ok(!result.stdout.includes('[object Object]'), result.stdout);
+  });
+});

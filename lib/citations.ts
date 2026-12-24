@@ -7,9 +7,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { Citation, CitationValidation, CitationStats } from './types.js';
 
+// The key of one item of a bracketed group, as pandoc reads it: letters, digits and
+// underscores with punctuation only between them, so a locator ("@Smith2020, p. 33")
+// or a suffix after the key is not part of it.
+const GROUP_ITEM_KEY = /@([\p{L}\p{N}_]+(?:[:.#$%&+?<>~/-]+[\p{L}\p{N}_]+)*)/u;
+// pandoc-crossref labels share the citation syntax and are resolved by crossref.ts.
+const CROSSREF_KEY = /^(?:fig|tbl|eq|sec|lst):/i;
+
 /**
  * Extract all citation keys from markdown text
- * Handles: [@Key], [@Key1; @Key2], @Key (inline)
+ * Handles: [@Key], [@Key1; @Key2], [@Key, p. 3], @Key (inline)
  * @param text - Markdown text to parse
  * @param file - Optional filename for context
  * @returns Array of citation objects
@@ -37,9 +44,9 @@ export function extractCitations(text: string, file: string = ''): Citation[] {
       // Split by ; for multiple citations
       const citationGroup = match[1];
       if (!citationGroup) continue;
-      const keys = citationGroup.split(';').map(k => k.trim().replace(/^@/, ''));
-      for (const key of keys) {
-        if (key) {
+      for (const item of `@${citationGroup}`.split(';')) {
+        const key = item.match(GROUP_ITEM_KEY)?.[1];
+        if (key && !CROSSREF_KEY.test(key)) {
           citations.push({ key, line: lineNum + 1, file });
         }
       }

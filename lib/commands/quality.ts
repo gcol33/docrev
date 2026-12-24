@@ -454,7 +454,8 @@ export function register(program: Command): void {
         const result = validateCitations(existingSections, bibFile);
 
         if (result.missing.length > 0) {
-          console.log(chalk.red(`   ✗ ${result.missing.length} missing citation(s): ${result.missing.slice(0, 3).join(', ')}${result.missing.length > 3 ? '...' : ''}`));
+          const missingKeys = [...new Set(result.missing.map((c) => c.key))];
+          console.log(chalk.red(`   ✗ ${result.missing.length} missing citation(s): ${missingKeys.slice(0, 3).join(', ')}${missingKeys.length > 3 ? '...' : ''}`));
           hasErrors = true;
           totalIssues += result.missing.length;
         }

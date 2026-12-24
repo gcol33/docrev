@@ -348,3 +348,20 @@ describe('citations edge cases', () => {
     assert.strictEqual(citations[0].key, longKey);
   });
 });
+
+describe('extractCitations: pandoc group syntax', () => {
+  it('reads the key of an item with a locator or a prefix', () => {
+    const keys = extractCitations('See [@Smith2020, p. 33; see also @Jones2019, ch. 2].').map((c) => c.key);
+    assert.deepStrictEqual(keys, ['Smith2020', 'Jones2019']);
+  });
+
+  it('keeps punctuation inside a key and drops it at the end', () => {
+    const keys = extractCitations('[@doe_2020-a.] and [@smith.2020; @Müller2019]').map((c) => c.key);
+    assert.deepStrictEqual(keys, ['doe_2020-a', 'smith.2020', 'Müller2019']);
+  });
+
+  it('does not report a bracketed cross-reference as a citation', () => {
+    const keys = extractCitations('As [@fig:map] and [@tbl:sites; @tbl:traits] show [@Smith2020].').map((c) => c.key);
+    assert.deepStrictEqual(keys, ['Smith2020']);
+  });
+});
