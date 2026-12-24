@@ -8,8 +8,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import { parseBibFields, bibPlainText } from '../lib/bibtex.js';
-import { parseBibEntries } from '../lib/doi.js';
+import { parseBibFields, bibPlainText, scanBibEntries } from '../lib/bibtex.js';
+import { addToBib, parseBibEntries } from '../lib/doi.js';
+import { parseBibFile } from '../lib/citations.js';
 
 describe('parseBibFields', () => {
   it('matches nested braces', () => {
@@ -82,5 +83,50 @@ describe('parseBibEntries fields', () => {
     );
     const entries = parseBibEntries(bibPath);
     assert.deepStrictEqual(entries.map((e) => e.skip), [true, false]);
+  });
+});
+
+describe('entries of a .bib file', () => {
+  const bib = [
+    '@string{jgr = "J. Geogr."}',
+    '@comment{@article{Hidden, title = {x}}}',
+    '% @article{Disabled, title = {x}}',
+    '@article{A2020,',
+    '  abstract = {As in @misc{Inner, } and {\\%} of it},',
+    '  title = {One}',
+    '}',
+    '@book{ B2021 , title = "Two"}',
+    '@misc{NoFields}',
+  ].join('\n');
+  let bibPath;
+  let dir;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docrev-bibscan-'));
+    bibPath = path.join(dir, 'refs.bib');
+    fs.writeFileSync(bibPath, bib);
+  });
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is the same for the citation check and the DOI check', () => {
+    assert.deepStrictEqual([...parseBibFile(bibPath)], ['A2020', 'B2021', 'NoFields']);
+    assert.deepStrictEqual(parseBibEntries(bibPath).map((e) => [e.type, e.key, e.line, e.title]), [
+      ['article', 'A2020', 4, 'One'],
+      ['book', 'B2021', 8, 'Two'],
+      ['misc', 'NoFields', 9, ''],
+    ]);
+  });
+
+  it('finds the entries after one with a missing brace', () => {
+    const broken = '@article{A, title = {One}\n\n@article{B, title = {Two}}\n';
+    assert.deepStrictEqual(scanBibEntries(broken).map((e) => e.key), ['A', 'B']);
+    assert.strictEqual(scanBibEntries(broken)[0].source, '@article{A, title = {One}\n');
+  });
+
+  it('decides whether an added key exists', () => {
+    assert.match(addToBib(bibPath, '@book{B2021, title = {Again}}').error, /already exists/);
+    assert.strictEqual(addToBib(bibPath, '@misc{Inner, title = {New}}').success, true);
+    assert.ok(parseBibFile(bibPath).has('Inner'));
   });
 });

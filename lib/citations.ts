@@ -7,6 +7,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { Citation, CitationValidation, CitationStats } from './types.js';
 import { blankRanges, codeAndCommentRanges, codeSpanRanges, type TextRange } from './code-fences.js';
+import { scanBibEntries } from './bibtex.js';
 import { isCrossrefKey } from './crossref.js';
 
 // A key in a bracketed group, as pandoc reads it: letters, digits and underscores with
@@ -96,26 +97,8 @@ export function extractCitations(text: string, file: string = ''): Citation[] {
  * @returns Set of citation keys found in the bib file
  */
 export function parseBibFile(bibPath: string): Set<string> {
-  const keys = new Set<string>();
-
-  if (!fs.existsSync(bibPath)) {
-    return keys;
-  }
-
-  const content = fs.readFileSync(bibPath, 'utf-8');
-
-  // Pattern for bib entries: @type{key,
-  const entryPattern = /@\w+\s*\{\s*([^,\s]+)\s*,/g;
-
-  let match: RegExpExecArray | null;
-  while ((match = entryPattern.exec(content)) !== null) {
-    const key = match[1];
-    if (key) {
-      keys.add(key);
-    }
-  }
-
-  return keys;
+  if (!fs.existsSync(bibPath)) return new Set();
+  return new Set(scanBibEntries(fs.readFileSync(bibPath, 'utf-8')).map((entry) => entry.key));
 }
 
 /**

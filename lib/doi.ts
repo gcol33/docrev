@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import type { BibEntry, DoiCheckResult, BibtexFetchResult, DoiLookupResult, BibCheckResult } from './types.js';
 import { crossrefLimiter, dataciteLimiter, doiOrgLimiter } from './rate-limiter.js';
 import { getCachedDoi, cacheDoi } from './doi-cache.js';
-import { parseBibFields, bibPlainText } from './bibtex.js';
+import { scanBibEntries, parseBibFields, bibPlainText } from './bibtex.js';
 
 // Entry types that typically don't have DOIs
 const NO_DOI_TYPES = new Set([
@@ -51,44 +51,14 @@ export function parseBibEntries(bibPath: string): BibEntry[] {
 
   const content = fs.readFileSync(bibPath, 'utf-8');
   const entries: BibEntry[] = [];
-  const lines = content.split('\n');
+  let line = 1;
+  let counted = 0;
 
-  // Pattern for bib entries: @type{key,
-  const entryPattern = /@(\w+)\s*\{\s*([^,\s]+)\s*,/g;
+  for (const { type, key, start, source } of scanBibEntries(content)) {
+    line += content.slice(counted, start).split('\n').length - 1;
+    counted = start;
 
-  let match: RegExpExecArray | null;
-  while ((match = entryPattern.exec(content)) !== null) {
-    const type = match[1]!.toLowerCase();
-    const key = match[2]!;
-    const startPos = match.index;
-
-    // Find the line number
-    let line = 1;
-    for (let i = 0; i < startPos; i++) {
-      if (content[i] === '\n') line++;
-    }
-
-    // Find the end of this entry (matching closing brace)
-    let braceCount = 0;
-    let entryEnd = startPos;
-    let inEntry = false;
-
-    for (let i = startPos; i < content.length; i++) {
-      if (content[i] === '{') {
-        braceCount++;
-        inEntry = true;
-      } else if (content[i] === '}') {
-        braceCount--;
-        if (inEntry && braceCount === 0) {
-          entryEnd = i + 1;
-          break;
-        }
-      }
-    }
-
-    const entryContent = content.slice(startPos, entryEnd);
-
-    const fields = parseBibFields(entryContent);
+    const fields = parseBibFields(source);
 
     // DOI without a resolver prefix
     const doi = (fields.get('doi') ?? '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '') || null;
@@ -105,7 +75,7 @@ export function parseBibEntries(bibPath: string): BibEntry[] {
 
     // Check for comment marker immediately before entry: % no-doi
     // Only look at the text between the last entry end (or start) and this entry
-    const linesBefore = content.slice(Math.max(0, startPos - 200), startPos);
+    const linesBefore = content.slice(Math.max(0, start - 200), start);
     // Find the last closing brace or start of file to avoid matching comments for previous entries
     const lastEntryEnd = linesBefore.lastIndexOf('}');
     const relevantBefore = lastEntryEnd >= 0 ? linesBefore.slice(lastEntryEnd + 1) : linesBefore;
@@ -846,15 +816,14 @@ interface AddToBibResult {
  */
 export function addToBib(bibPath: string, bibtex: string): AddToBibResult {
   // Extract key from BibTeX
-  const keyMatch = bibtex.match(/@\w+\s*\{\s*([^,\s]+)/);
-  if (!keyMatch) {
+  const key = scanBibEntries(bibtex)[0]?.key;
+  if (!key) {
     return { success: false, error: 'Could not extract citation key from BibTeX' };
   }
-  const key = keyMatch[1];
 
   // Check if key already exists
   const existing = fs.existsSync(bibPath) ? fs.readFileSync(bibPath, 'utf-8') : '';
-  if (existing.includes(`{${key},`) || existing.includes(`{${key}\n`)) {
+  if (scanBibEntries(existing).some((entry) => entry.key === key)) {
     return { success: false, error: `Key "${key}" already exists in ${bibPath}` };
   }
 

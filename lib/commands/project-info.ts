@@ -21,6 +21,7 @@ import {
   jsonMode,
   jsonOutput,
 } from './context.js';
+import { scanBibEntries } from '../bibtex.js';
 
 // Use the actual BuildConfig from build.ts which allows string|Author[]
 type BuildConfig = ReturnType<typeof loadBuildConfig>;
@@ -261,8 +262,7 @@ export function register(program: Command): void {
       // Bibliography stats
       const bibPath = config.bibliography || 'references.bib';
       if (fs.existsSync(bibPath)) {
-        const bibContent = fs.readFileSync(bibPath, 'utf-8');
-        const bibEntries = (bibContent.match(/@\w+\s*\{/g) || []).length;
+        const bibEntries = scanBibEntries(fs.readFileSync(bibPath, 'utf-8')).length;
         console.log(`  ${chalk.dim('Bib entries'.padEnd(12))} ${chalk.bold(bibEntries)}`);
       }
 

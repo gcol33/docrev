@@ -1,6 +1,58 @@
 /**
- * Reading the fields of a BibTeX entry.
+ * Reading BibTeX: the entries of a file and the fields of an entry.
  */
+
+export interface BibBlock {
+  /** Entry type in lower case (`article`). */
+  type: string;
+  key: string;
+  /** Offset of the "@". */
+  start: number;
+  /** The entry as written, from "@" to its closing brace. */
+  source: string;
+}
+
+/** Blocks that hold no bibliography entry. */
+const NON_ENTRY_TYPES = new Set(['comment', 'string', 'preamble']);
+
+/**
+ * End of the brace group opening at `open`. A group that is never closed ends
+ * before the next line that starts an entry, or at the end of the text, so one
+ * missing brace does not hide the entries after it.
+ */
+function braceGroupEnd(text: string, open: number): number {
+  let depth = 0;
+  const brace = /[{}]/g;
+  brace.lastIndex = open;
+  for (let m = brace.exec(text); m !== null; m = brace.exec(text)) {
+    depth += m[0] === '{' ? 1 : -1;
+    if (depth === 0) return m.index + 1;
+  }
+  const next = /\n[ \t]*@\w+\s*\{/g;
+  next.lastIndex = open;
+  return next.exec(text)?.index ?? text.length;
+}
+
+/**
+ * The entries of a BibTeX text in order. Read block by block, so an "@type{key,"
+ * inside a field value or a `@comment` block is no entry; as in pandoc, a `%`
+ * between entries comments out the rest of its line.
+ */
+export function scanBibEntries(text: string): BibBlock[] {
+  const entries: BibBlock[] = [];
+  const opener = /%[^\n]*|@(\w+)\s*\{/g;
+  for (let m = opener.exec(text); m !== null; m = opener.exec(text)) {
+    if (m[1] === undefined) continue;
+    const type = m[1].toLowerCase();
+    const end = braceGroupEnd(text, opener.lastIndex - 1);
+    const key = text.slice(opener.lastIndex, end).match(/^\s*([^,\s{}]+)/)?.[1];
+    if (key && !NON_ENTRY_TYPES.has(type)) {
+      entries.push({ type, key, start: m.index, source: text.slice(m.index, end) });
+    }
+    opener.lastIndex = end;
+  }
+  return entries;
+}
 
 /**
  * One piece of a field value starting at `i`: `{...}` with nested braces
@@ -38,7 +90,7 @@ function readValuePiece(entry: string, i: number): { value: string; next: number
  */
 export function parseBibFields(entry: string): Map<string, string> {
   const fields = new Map<string, string>();
-  const header = entry.match(/^\s*@\w+\s*\{\s*[^,\s]*\s*,/);
+  const header = entry.match(/^\s*@\w+\s*\{\s*[^,\s]*\s*,?/);
   if (!header) return fields;
 
   const name = /[\s,]*([A-Za-z][\w:.+-]*)\s*=\s*/y;

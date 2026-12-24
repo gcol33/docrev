@@ -15,7 +15,7 @@ import {
 import { checkJourneyProject } from '../journey-project.js';
 import { BLOCKING, FINDING_LABEL } from '../journey.js';
 import { checkCrossRefs, isCrossrefKey, type CrossRefSource } from '../crossref.js';
-import { citableText } from '../citations.js';
+import { citableText, parseBibFile } from '../citations.js';
 
 // Use the actual BuildConfig from build.ts which allows string|Author[]
 type BuildConfig = ReturnType<typeof loadBuildConfig>;
@@ -156,12 +156,7 @@ export function register(program: Command): void {
       // Check 3: Missing citations
       const bibPath = config.bibliography || 'references.bib';
       if (fs.existsSync(bibPath)) {
-        const bibContent = fs.readFileSync(bibPath, 'utf-8');
-        const bibKeys = new Set<string>();
-        const bibPattern = /@\w+\s*\{\s*([^,]+)/g;
-        while ((match = bibPattern.exec(bibContent)) !== null) {
-          bibKeys.add(match[1].trim());
-        }
+        const bibKeys = parseBibFile(bibPath);
 
         const citePattern = /@([a-zA-Z][a-zA-Z0-9_-]*)(?![:\w])/g;
         const citable = sources.map(s => citableText(s.content) + '\n').join('');
