@@ -83,8 +83,8 @@ export function register(program: Command): void {
         }
       }
 
-      // Show unused (if verbose)
-      if (stats.unusedKeys.length > 0 && stats.unusedKeys.length <= 10) {
+      // Show the first unused entries
+      if (stats.unusedKeys.length > 0) {
         console.log();
         console.log(chalk.dim('Unused bib entries:'));
         for (const key of stats.unusedKeys.slice(0, 10)) {

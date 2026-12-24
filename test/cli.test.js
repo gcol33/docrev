@@ -226,6 +226,21 @@ describe('CLI: rev citations', () => {
     const { stdout } = runCli('citations', { cwd: tempDir });
     assert.ok(stdout.length >= 0);
   });
+
+  it('lists the first ten unused entries and counts the rest', () => {
+    const keys = Array.from({ length: 13 }, (_, i) => `Unused${String(i + 1).padStart(2, '0')}`);
+    fs.writeFileSync(path.join(tempDir, 'paper.md'), 'See [@Smith2020] for details.');
+    fs.writeFileSync(
+      path.join(tempDir, 'references.bib'),
+      ['Smith2020', ...keys].map((k) => `@article{${k}, title={Test}}`).join('\n')
+    );
+
+    const { stdout } = runCli('citations', { cwd: tempDir });
+    assert.ok(stdout.includes('Unused bib entries:'), stdout);
+    assert.ok(stdout.includes('- Unused10'), stdout);
+    assert.ok(!stdout.includes('- Unused11'), stdout);
+    assert.ok(stdout.includes('... and 3 more'), stdout);
+  });
 });
 
 describe('CLI: rev equations', () => {
